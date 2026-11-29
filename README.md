@@ -96,7 +96,14 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [constructor-source taint](docs/milestones/2026-11-28-constructor-source-taint.md) ([specification](docs/specs/constructor-source-taint.md)).
+Latest milestone: [nested JSX boundary inspection](docs/milestones/2026-11-29-jsx-container-taint.md) ([specification](docs/specs/jsx-container-taint.md)).
+
+Sensitive children, attributes, and spreads inside explicit JSX elements and
+fragments passed to local client components are detected. Public markup,
+comments, discarded comma operands, and void results remain clean.
+Verified with 67 passing tests, build, and lint.
+
+Earlier milestone: [constructor-source taint](docs/milestones/2026-11-28-constructor-source-taint.md) ([specification](docs/specs/constructor-source-taint.md)).
 
 Configured data sources are recognized in constructor invocations as well as
 calls and tagged templates. Sensitive arguments keep their provenance; public

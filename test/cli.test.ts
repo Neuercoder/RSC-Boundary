@@ -300,3 +300,21 @@ test("built CLI recognizes configured constructor sources and clean controls", (
   assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
   assert.equal(parsed.length, 12);
 });
+
+test("built CLI detects sensitive JSX containers without flagging public containers", () => {
+  const root = path.join(FIXTURES, "jsx-container-taint");
+  let stdout = "";
+  let exitCode: number | string | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", root, "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 7);
+  assert.equal(result.filter((f: { ruleId: string }) => f.ruleId === "rsc/client-boundary-prop").length, 7);
+  assert.ok(!result.some((f: { message: string }) => /prop "(?:clean|discarded|ignored)"/.test(f.message)));
+});

@@ -679,3 +679,24 @@ test("default source patterns recognize constructor invocations", () => {
   assert.ok(boundary.some((finding) => finding.message.includes('prop "defaultSource"')));
   assert.ok(boundary.some((finding) => finding.message.includes('prop "argument"')));
 });
+
+test("client boundaries inspect nested JSX child and attribute provenance", () => {
+  const { findings } = analyze(path.join(FIXTURES, "jsx-container-taint"));
+  const props = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
+  const expectedProps = ["direct", "fragment", "nested", "attribute", "spread"];
+  assert.equal(props.length, expectedProps.length + 2);
+  for (const name of expectedProps) {
+    assert.equal(props.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  assert.equal(props.filter((f) => f.message.includes("rendered inside")).length, 2);
+  for (const name of ["clean", "discarded", "ignored"]) {
+    assert.ok(!props.some((f) => f.message.includes(`prop "${name}"`)), name);
+  }
+  assert.equal(byRule(findings, RULES.EXTERNAL_SINK).length, 0);
+  assert.equal(byRule(findings, RULES.SERVER_ONLY_EXPORT).length, 0);
+  assert.equal(findings.length, 7);
+  for (const finding of findings) {
+    assert.ok(finding.sources?.some((source) => /process\.env/.test(source)), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});

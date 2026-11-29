@@ -1940,6 +1940,42 @@ class FileWalker {
     return null;
   }
 
+  /** Inspect explicit JSX inputs without modeling a component's rendered output. */
+  private jsxBoundaryReasons(node: ts.Node, depth = 0): string[] {
+    if (depth > 24) {
+      return [];
+    }
+    if (ts.isJsxExpression(node)) {
+      return node.expression ? this.jsxBoundaryReasons(node.expression, depth + 1) : [];
+    }
+    if (ts.isParenthesizedExpression(node)) {
+      return this.jsxBoundaryReasons(node.expression, depth + 1);
+    }
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
+      const values: ts.Node[] = [];
+      if (!ts.isJsxFragment(node)) {
+        const opening = ts.isJsxElement(node) ? node.openingElement : node;
+        for (const attribute of opening.attributes.properties) {
+          const value = ts.isJsxSpreadAttribute(attribute) ? attribute.expression : attribute.initializer;
+          if (value) {
+            values.push(value);
+          }
+        }
+      }
+      if (!ts.isJsxSelfClosingElement(node)) {
+        values.push(...node.children);
+      }
+      for (const value of values) {
+        const reasons = this.jsxBoundaryReasons(value, depth + 1);
+        if (reasons.length > 0) {
+          return reasons.slice(0, 3);
+        }
+      }
+      return [];
+    }
+    return this.taintReasons(node);
+  }
+
   private processJsx(node: ts.JsxElement | ts.JsxSelfClosingElement): void {
     if (this.analysis.isClient) {
       return; // already in the browser; upstream sources were flagged elsewhere
@@ -1957,7 +1993,7 @@ class FileWalker {
         const expr = initializer && ts.isJsxExpression(initializer) ? initializer.expression : undefined;
         const propName = ts.isIdentifier(property.name) ? property.name.text : property.getText(this.analysis.sf);
         if (expr) {
-          const reasons = this.taintReasons(expr);
+          const reasons = this.jsxBoundaryReasons(expr);
           if (reasons.length > 0) {
             this.emit(
               node,
@@ -1969,7 +2005,7 @@ class FileWalker {
           }
         }
       } else if (ts.isJsxSpreadAttribute(property)) {
-        const reasons = this.taintReasons(property.expression);
+        const reasons = this.jsxBoundaryReasons(property.expression);
         if (reasons.length > 0) {
           this.emit(
             node,
@@ -1984,17 +2020,15 @@ class FileWalker {
 
     if (ts.isJsxElement(node)) {
       for (const child of node.children) {
-        if (ts.isJsxExpression(child) && child.expression) {
-          const reasons = this.taintReasons(child.expression);
-          if (reasons.length > 0) {
-            this.emit(
-              node,
-              RULES.CLIENT_BOUNDARY_PROP,
-              "error",
-              `Sensitive value is rendered inside client component <${tagText}>`,
-              reasons,
-            );
-          }
+        const reasons = this.jsxBoundaryReasons(child);
+        if (reasons.length > 0) {
+          this.emit(
+            node,
+            RULES.CLIENT_BOUNDARY_PROP,
+            "error",
+            `Sensitive value is rendered inside client component <${tagText}>`,
+            reasons,
+          );
         }
       }
     }
