@@ -23,8 +23,12 @@ Prevent JSX fragments from hiding sensitive rendered values at a local
 ## Limits
 
 This is conservative syntax-based analysis, not React rendering or control-flow
-analysis. It does not evaluate JSX element children inside fragments (for example
-`<><span>{value}</span></>`) or resolve `React.Fragment`/aliased fragment components.
+analysis. General fragment-value propagation does not evaluate JSX element children
+inside fragments or resolve `React.Fragment`/aliased fragment components. At a
+client boundary, explicit nested JSX inputs (including elements inside inline
+fragments) are inspected by the newer
+[nested JSX boundary inspection](jsx-container-taint.md). Stored fragment values
+continue to use the syntax-only propagation described here.
 It does not add intrinsic DOM-element sinks or cross-module type-aware dataflow.
 Existing file-wide binding tracking and recursion limits remain unchanged.
 

@@ -97,7 +97,41 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [typeof-result taint](docs/milestones/2026-11-21-typeof-result-taint.md) ([specification](docs/specs/typeof-result-taint.md)).
+Latest milestone: [nested JSX boundary inspection](docs/milestones/2026-11-29-jsx-container-taint.md) ([specification](docs/specs/jsx-container-taint.md)).
+
+Sensitive children, attributes, and spreads inside explicit JSX elements and
+fragments passed to local client components are detected. Public markup,
+comments, discarded comma operands, and void results remain clean.
+Verified with 67 passing tests, build, and lint.
+
+Earlier milestone: [constructor-source taint](docs/milestones/2026-11-28-constructor-source-taint.md) ([specification](docs/specs/constructor-source-taint.md)).
+
+Configured data sources are recognized in constructor invocations as well as
+calls and tagged templates. Sensitive arguments keep their provenance; public
+constructors and discarded results stay clean.
+Verified with 65 passing tests, build, and lint.
+
+Earlier milestone: [delete-result taint](docs/milestones/2026-11-27-delete-result-taint.md) ([specification](docs/specs/delete-result-taint.md)).
+
+Sensitive deletion results retain provenance across client props, external sinks,
+and server exports. Public properties and discarded results stay clean.
+Verified with 62 passing tests, build, and lint.
+
+Earlier milestone: [process environment source recognition](docs/milestones/2026-11-26-process-env-access.md) ([specification](docs/specs/process-env-access.md)).
+
+Static bracket access to `process["env"]` is recognized alongside `process.env`, while unrelated process metadata stays clean.
+
+Earlier milestone: [suppression selector validation](docs/milestones/2026-11-25-suppression-validation.md) ([specification](docs/specs/suppression-validation.md)).
+Malformed entries can no longer silently hide findings; valid suppression
+matching is unchanged. Verification: 58 passing tests, build, and lint.
+
+Earlier milestone: [element-access key taint](docs/milestones/2026-11-24-element-key-taint.md) ([specification](docs/specs/element-key-taint.md)).
+
+Computed object/array lookups preserve sensitive-key provenance, including optional access and composed keys. Public lookups, discarded values, and void results stay clean. Verified with 55 passing tests, build, and lint.
+
+Earlier milestone: [comparison-result taint](docs/milestones/2026-11-22-comparison-result-taint.md) ([specification](docs/specs/comparison-result-taint.md)).
+
+Earlier milestone: [typeof-result taint](docs/milestones/2026-11-21-typeof-result-taint.md) ([specification](docs/specs/typeof-result-taint.md)).
 
 Earlier milestone: [functional return taint](docs/milestones/2026-11-20-functional-return-taint.md) ([specification](docs/specs/functional-return-taint.md)).
 

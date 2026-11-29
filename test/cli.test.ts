@@ -218,3 +218,110 @@ test("built CLI detects typeof-derived leaks while excluding public and void res
   assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/external-sink").length, 1);
   assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/server-only-export").length, 1);
 });
+
+test("built CLI detects comparison-derived leaks while excluding public results", () => {
+  let output = "";
+  try {
+    execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "comparison-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("expected exit code 1");
+  } catch (error) {
+    const err = error as { status: number; stdout: string };
+    assert.equal(err.status, 1);
+    output = err.stdout;
+  }
+  const parsed = JSON.parse(output);
+  assert.equal(parsed.length, 28);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/client-boundary-prop").length, 26);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/server-only-export").length, 1);
+});
+
+test("built CLI reports element-key taint with no clean-control findings", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "element-key-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 12);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 14);
+});
+
+test("built CLI distinguishes environment sources from process metadata", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "process-env-access"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 6);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 8);
+});
+
+test("built CLI reports sensitive delete results but not public or discarded results", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "delete-result-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 8);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 10);
+});
+
+test("built CLI recognizes configured constructor sources and clean controls", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "constructor-source-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 10);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 12);
+});
+
+test("built CLI detects sensitive JSX containers without flagging public containers", () => {
+  const root = path.join(FIXTURES, "jsx-container-taint");
+  let stdout = "";
+  let exitCode: number | string | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", root, "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 7);
+  assert.equal(result.filter((f: { ruleId: string }) => f.ruleId === "rsc/client-boundary-prop").length, 7);
+  assert.ok(!result.some((f: { message: string }) => /prop "(?:clean|discarded|ignored)"/.test(f.message)));
+});

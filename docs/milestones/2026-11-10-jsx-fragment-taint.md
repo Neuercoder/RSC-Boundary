@@ -21,4 +21,6 @@ Implemented and locally verified.
   builds and both new regressions; `npm run lint` and `git diff --check` passed.
 - The fixture's seven leak cases are detected and three public controls stay
   clean. Nested JSX elements and named `React.Fragment` components are out of
-  scope; this milestone covers fragment syntax only.
+  scope of this milestone; the later
+  [nested JSX boundary inspection](../specs/jsx-container-taint.md) adds
+  boundary-local inspection of explicit nested elements.

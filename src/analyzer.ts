@@ -24,7 +24,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as ts from "typescript";
 
-import { RscBoundaryConfig, Suppression } from "./config";
+import { isSuppression, RscBoundaryConfig, Suppression } from "./config";
 
 // These assignments both return a value derived from their operands and
 // update their target. Keep expression evaluation and target tracking aligned.
@@ -311,6 +311,9 @@ export function analyzeFiles(files: string[], options: AnalyzeOptions = {}): Ana
 
 function isSuppressed(finding: Finding, suppress: Suppression[]): boolean {
   return suppress.some((rule) => {
+    if (!isSuppression(rule)) {
+      return false;
+    }
     if (rule.file !== undefined && !finding.file.includes(rule.file)) {
       return false;
     }
@@ -1937,6 +1940,42 @@ class FileWalker {
     return null;
   }
 
+  /** Inspect explicit JSX inputs without modeling a component's rendered output. */
+  private jsxBoundaryReasons(node: ts.Node, depth = 0): string[] {
+    if (depth > 24) {
+      return [];
+    }
+    if (ts.isJsxExpression(node)) {
+      return node.expression ? this.jsxBoundaryReasons(node.expression, depth + 1) : [];
+    }
+    if (ts.isParenthesizedExpression(node)) {
+      return this.jsxBoundaryReasons(node.expression, depth + 1);
+    }
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
+      const values: ts.Node[] = [];
+      if (!ts.isJsxFragment(node)) {
+        const opening = ts.isJsxElement(node) ? node.openingElement : node;
+        for (const attribute of opening.attributes.properties) {
+          const value = ts.isJsxSpreadAttribute(attribute) ? attribute.expression : attribute.initializer;
+          if (value) {
+            values.push(value);
+          }
+        }
+      }
+      if (!ts.isJsxSelfClosingElement(node)) {
+        values.push(...node.children);
+      }
+      for (const value of values) {
+        const reasons = this.jsxBoundaryReasons(value, depth + 1);
+        if (reasons.length > 0) {
+          return reasons.slice(0, 3);
+        }
+      }
+      return [];
+    }
+    return this.taintReasons(node);
+  }
+
   private processJsx(node: ts.JsxElement | ts.JsxSelfClosingElement): void {
     if (this.analysis.isClient) {
       return; // already in the browser; upstream sources were flagged elsewhere
@@ -1954,7 +1993,7 @@ class FileWalker {
         const expr = initializer && ts.isJsxExpression(initializer) ? initializer.expression : undefined;
         const propName = ts.isIdentifier(property.name) ? property.name.text : property.getText(this.analysis.sf);
         if (expr) {
-          const reasons = this.taintReasons(expr);
+          const reasons = this.jsxBoundaryReasons(expr);
           if (reasons.length > 0) {
             this.emit(
               node,
@@ -1966,7 +2005,7 @@ class FileWalker {
           }
         }
       } else if (ts.isJsxSpreadAttribute(property)) {
-        const reasons = this.taintReasons(property.expression);
+        const reasons = this.jsxBoundaryReasons(property.expression);
         if (reasons.length > 0) {
           this.emit(
             node,
@@ -1981,19 +2020,15 @@ class FileWalker {
 
     if (ts.isJsxElement(node)) {
       for (const child of node.children) {
-        const expression = ts.isJsxExpression(child) ? child.expression
-          : ts.isJsxFragment(child) ? child : undefined;
-        if (expression) {
-          const reasons = this.taintReasons(expression);
-          if (reasons.length > 0) {
-            this.emit(
-              node,
-              RULES.CLIENT_BOUNDARY_PROP,
-              "error",
-              `Sensitive value is rendered inside client component <${tagText}>`,
-              reasons,
-            );
-          }
+        const reasons = this.jsxBoundaryReasons(child);
+        if (reasons.length > 0) {
+          this.emit(
+            node,
+            RULES.CLIENT_BOUNDARY_PROP,
+            "error",
+            `Sensitive value is rendered inside client component <${tagText}>`,
+            reasons,
+          );
         }
       }
     }
@@ -2037,8 +2072,8 @@ class FileWalker {
         const access = node as ts.PropertyAccessExpression;
         const base = access.expression;
         const name = access.name.text;
-        if (ts.isIdentifier(base) && base.text === "process") {
-          return [name === "env" ? "process.env" : `process.env.${name}`];
+        if (ts.isIdentifier(base) && base.text === "process" && name === "env") {
+          return ["process.env"];
         }
         const tracked = this.analysis.taint.get(access.getText(this.analysis.sf));
         if (tracked) {
@@ -2059,11 +2094,26 @@ class FileWalker {
       }
       case ts.SyntaxKind.ElementAccessExpression: {
         const access = node as ts.ElementAccessExpression;
+        const key = access.argumentExpression;
+        if (
+          ts.isIdentifier(access.expression) && access.expression.text === "process" &&
+          key && (ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key)) &&
+          key.text === "env"
+        ) {
+          return ["process.env"];
+        }
         const tracked = this.analysis.taint.get(access.getText(this.analysis.sf));
         if (tracked) {
           return tracked.slice(0, 3);
         }
-        return this.taintReasonsWorker(access.expression, depth + 1);
+        const base = this.taintReasonsWorker(access.expression, depth + 1);
+        if (base.length > 0) {
+          return base.slice(0, 3);
+        }
+        // A sensitive key can reveal server data by selecting a public value.
+        return access.argumentExpression
+          ? this.taintReasonsWorker(access.argumentExpression, depth + 1)
+          : [];
       }
       case ts.SyntaxKind.CallExpression:
       case ts.SyntaxKind.NewExpression: {
@@ -2085,11 +2135,14 @@ class FileWalker {
         if (calleeReasons.length > 0) {
           return calleeReasons.slice(0, 3);
         }
+        // Configured sources also produce sensitive values when constructed.
+        // Keep argument/callee provenance ahead of this fallback, as for calls.
+        const callee = call.expression.getText(this.analysis.sf);
+        if (this.callRE.some((re) => re.test(callee))) {
+          const operation = ts.isNewExpression(call) ? "new" : "call";
+          return [`${operation} ${callee} (data source)`];
+        }
         if (ts.isCallExpression(call)) {
-          const callee = call.expression.getText(this.analysis.sf);
-          if (this.callRE.some((re) => re.test(callee))) {
-            return [`call ${callee} (data source)`];
-          }
           if (
             this.analysis.serverReason &&
             ts.isIdentifier(call.expression) &&
@@ -2150,6 +2203,16 @@ class FileWalker {
           op === ts.SyntaxKind.AmpersandToken ||
           op === ts.SyntaxKind.BarToken ||
           op === ts.SyntaxKind.CaretToken ||
+          op === ts.SyntaxKind.EqualsEqualsToken ||
+          op === ts.SyntaxKind.ExclamationEqualsToken ||
+          op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+          op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+          op === ts.SyntaxKind.LessThanToken ||
+          op === ts.SyntaxKind.LessThanEqualsToken ||
+          op === ts.SyntaxKind.GreaterThanToken ||
+          op === ts.SyntaxKind.GreaterThanEqualsToken ||
+          op === ts.SyntaxKind.InKeyword ||
+          op === ts.SyntaxKind.InstanceOfKeyword ||
           op === ts.SyntaxKind.QuestionQuestionToken ||
           op === ts.SyntaxKind.AmpersandAmpersandToken ||
           op === ts.SyntaxKind.BarBarToken ||
@@ -2195,8 +2258,9 @@ class FileWalker {
       case ts.SyntaxKind.SatisfiesExpression: {
         return this.taintReasonsWorker((node as ts.SatisfiesExpression).expression, depth + 1);
       }
-      case ts.SyntaxKind.TypeOfExpression: {
-        return this.taintReasonsWorker((node as ts.TypeOfExpression).expression, depth + 1);
+      case ts.SyntaxKind.TypeOfExpression:
+      case ts.SyntaxKind.DeleteExpression: {
+        return this.taintReasonsWorker((node as ts.TypeOfExpression | ts.DeleteExpression).expression, depth + 1);
       }
       case ts.SyntaxKind.AwaitExpression: {
         return this.taintReasonsWorker((node as ts.AwaitExpression).expression, depth + 1);

@@ -46,10 +46,15 @@ intrinsic host element) is not reported.
 | Sensitive identifiers | Identifier in value position matching `sources.sensitiveIdentifiers` (default: `token`, `password`, `passwd`, `secret`, `api[_-]?key`, `apikey`, `credential`, `private[_-]?key`, `access[_-]?token`, `session[_-]?id`, `authorization`, `bearer`, `auth[_-]?token`). |
 | Sensitive member reads | Property read (`user.password`, `config.apiKey`, …) whose name matches `sources.sensitiveMembers` — even when the base object is not itself tainted. |
 | Server-module imports | Any binding imported from a module matching `sources.serverModules` (default: `server-only`, `next/headers`, `next/cookies`, `next/server`, `@/server*`, paths containing `db`/`prisma`/`database`/`sql`/`server` segments). |
-| Data-source calls | Call/tagged-template whose callee matches `sources.calls` (default: `db.*`, `prisma.*`, `pool.*`, `sql…`, `supabase.*`, `createClient…`). |
+| Data-source calls | Call/constructor/tagged-template whose callee matches `sources.calls` (default: `db.*`, `prisma.*`, `pool.*`, `sql…`, `supabase.*`, `createClient…`). |
 | Per-request data | `cookies()`, `headers()`, `draftMode()` in a file that imports `next/headers` or `next/cookies`. |
 
 ## 5. Propagation rules
+
+Element-access results inherit taint from a sensitive computed key as well as
+the base (including optional access). Existing tracked access/base provenance
+takes precedence; public keys, discarded comma operands, and void results
+retain their existing semantics. See [element-access key taint](element-key-taint.md).
 
 Taint flows through (conservative, per-file, fixpoint over ≤ 6 passes):
 
@@ -113,7 +118,11 @@ located at the scan root or any ancestor:
 
 Arrays replace defaults entirely. `suppress` entries match a finding only when
 *all* provided fields match (file substring, exact ruleId, message substring,
-exact 1-based line). `pathAliases` maps tsconfig-style import aliases to
+exact 1-based line). Entries must contain at least one non-blank string
+selector or a positive safe-integer line number. Invalid entries (including
+arrays and selector-free objects) are ignored, both in JSON configuration and
+programmatic options; see [suppression-validation.md](suppression-validation.md).
+`pathAliases` maps tsconfig-style import aliases to
 replacement paths and ships with the Next.js default `"@/*": ["./*"]`; see
 [path-alias-resolution.md](path-alias-resolution.md).
 

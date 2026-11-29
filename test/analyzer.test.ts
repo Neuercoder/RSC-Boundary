@@ -576,3 +576,137 @@ test("typeof results retain source provenance without tainting public or void re
     assert.ok(finding.sources.some((source) => source.includes("process.env")));
   }
 });
+
+test("comparison results retain either operand's provenance without tainting public results", () => {
+  const config = defaultConfig();
+  config.sensitiveIdentifiers = [];
+  config.sensitiveMembers = [];
+  const { findings } = analyze(path.join(FIXTURES, "comparison-taint"), config);
+  const operators = ["equal", "notEqual", "strictEqual", "strictNotEqual", "less",
+    "lessEqual", "greater", "greaterEqual", "member", "instance"];
+  const expected = operators.flatMap((operator) => [operator + "Left", operator + "Right"])
+    .concat(["stored", "wrapped", "nested", "template", "repeated", "logical"]);
+  const boundary = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
+  assert.equal(boundary.length, expected.length);
+  for (const prop of expected) {
+    assert.ok(boundary.some((finding) => finding.message.includes(`prop "${prop}"`)), `missing ${prop}`);
+  }
+  assert.equal(byRule(findings, RULES.EXTERNAL_SINK).length, 1);
+  assert.equal(byRule(findings, RULES.SERVER_ONLY_EXPORT).length, 1);
+  assert.equal(findings.length, 28);
+  for (const finding of findings) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env")));
+  }
+});
+
+test("element access retains sensitive key provenance without tainting public lookups", () => {
+  const config = defaultConfig();
+  config.sensitiveIdentifiers = [];
+  config.sensitiveMembers = [];
+  const { findings } = analyze(path.join(FIXTURES, "element-key-taint"), config);
+  const expected = ["direct", "stored", "array", "optional", "nested", "wrapped",
+    "derived", "template", "repeated", "alias", "returned", "base"];
+  const boundary = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
+  assert.equal(boundary.length, expected.length);
+  for (const prop of expected) {
+    assert.ok(boundary.some((finding) => finding.message.includes(`prop "${prop}"`)), `missing ${prop}`);
+  }
+  assert.equal(byRule(findings, RULES.EXTERNAL_SINK).length, 1);
+  assert.equal(byRule(findings, RULES.SERVER_ONLY_EXPORT).length, 1);
+  assert.equal(findings.length, 14);
+  for (const finding of findings) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env")));
+  }
+});
+
+test("recognizes static process env accesses without tainting process metadata", () => {
+  const config = defaultConfig();
+  config.sensitiveIdentifiers = [];
+  config.sensitiveMembers = [];
+  const result = analyze(path.join(FIXTURES, "process-env-access"), config);
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  assert.equal(boundary.length, 6);
+  for (const name of ["dotted", "bracket", "nested", "optional", "template", "stored"]) {
+    assert.ok(boundary.some((finding) => finding.message.includes(`prop "${name}"`)), name);
+  }
+  assert.equal(byRule(result.findings, RULES.EXTERNAL_SINK).length, 1);
+  assert.equal(byRule(result.findings, RULES.SERVER_ONLY_EXPORT).length, 1);
+  assert.equal(result.findings.length, 8);
+  for (const finding of result.findings) {
+    assert.ok(finding.sources.length > 0);
+  }
+  const nested = boundary.find((finding) => finding.message.includes('prop "nested"'));
+  assert.ok(nested?.sources.includes("process.env"));
+});
+
+test("preserves sensitive provenance through delete results with clean discarded results", () => {
+  const config = defaultConfig();
+  config.sensitiveIdentifiers = [];
+  config.sensitiveMembers = [];
+  const result = analyze(path.join(FIXTURES, "delete-result-taint"), config);
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  assert.equal(boundary.length, 8);
+  for (const name of ["direct", "optional", "stored", "wrapped", "nested", "template", "keyed", "returned"]) {
+    assert.ok(boundary.some((finding) => finding.message.includes(`prop "${name}"`)), name);
+  }
+  assert.equal(byRule(result.findings, RULES.EXTERNAL_SINK).length, 1);
+  assert.equal(byRule(result.findings, RULES.SERVER_ONLY_EXPORT).length, 1);
+  assert.equal(result.findings.length, 10);
+  for (const finding of result.findings) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env")));
+  }
+});
+
+test("recognizes configured constructor sources without tainting public or discarded results", () => {
+  const config = defaultConfig();
+  config.sensitiveIdentifiers = [];
+  config.sensitiveMembers = [];
+  config.sourceCalls = ["^Vault$", "^providers\\.open$", "^createClient$"];
+  const result = analyze(path.join(FIXTURES, "constructor-source-taint"), config);
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  assert.equal(boundary.length, 10);
+  for (const name of ["direct", "bare", "member", "stored", "wrapped", "nested", "template", "returned", "defaultSource", "argument"]) {
+    assert.ok(boundary.some((finding) => finding.message.includes(`prop "${name}"`)), name);
+  }
+  assert.equal(byRule(result.findings, RULES.EXTERNAL_SINK).length, 1);
+  assert.equal(byRule(result.findings, RULES.SERVER_ONLY_EXPORT).length, 1);
+  assert.equal(result.findings.length, 12);
+  for (const finding of result.findings) {
+    const argument = finding.message.includes('prop "argument"');
+    assert.ok(finding.sources.some((source) =>
+      argument ? source.includes("process.env") : source.includes("(data source)")));
+  }
+});
+
+test("default source patterns recognize constructor invocations", () => {
+  const config = defaultConfig();
+  config.sensitiveIdentifiers = [];
+  config.sensitiveMembers = [];
+  const result = analyze(path.join(FIXTURES, "constructor-source-taint"), config);
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  assert.equal(boundary.length, 2);
+  assert.equal(result.findings.length, 2);
+  assert.ok(boundary.some((finding) => finding.message.includes('prop "defaultSource"')));
+  assert.ok(boundary.some((finding) => finding.message.includes('prop "argument"')));
+});
+
+test("client boundaries inspect nested JSX child and attribute provenance", () => {
+  const { findings } = analyze(path.join(FIXTURES, "jsx-container-taint"));
+  const props = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
+  const expectedProps = ["direct", "fragment", "nested", "attribute", "spread"];
+  assert.equal(props.length, expectedProps.length + 2);
+  for (const name of expectedProps) {
+    assert.equal(props.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  assert.equal(props.filter((f) => f.message.includes("rendered inside")).length, 2);
+  for (const name of ["clean", "discarded", "ignored"]) {
+    assert.ok(!props.some((f) => f.message.includes(`prop "${name}"`)), name);
+  }
+  assert.equal(byRule(findings, RULES.EXTERNAL_SINK).length, 0);
+  assert.equal(byRule(findings, RULES.SERVER_ONLY_EXPORT).length, 0);
+  assert.equal(findings.length, 7);
+  for (const finding of findings) {
+    assert.ok(finding.sources?.some((source) => /process\.env/.test(source)), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
