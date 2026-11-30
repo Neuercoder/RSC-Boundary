@@ -1954,7 +1954,11 @@ class FileWalker {
     // Inspect each possible value without changing general expression taint or
     // descending into discarded operands (for example, comma and void).
     if (ts.isConditionalExpression(node)) {
-      for (const part of [node.condition, node.whenTrue, node.whenFalse]) {
+      const condition = this.taintReasons(node.condition);
+      if (condition.length > 0) {
+        return condition.slice(0, 3);
+      }
+      for (const part of [node.whenTrue, node.whenFalse]) {
         const reasons = this.jsxBoundaryReasons(part, depth + 1);
         if (reasons.length > 0) {
           return reasons.slice(0, 3);
@@ -1967,7 +1971,11 @@ class FileWalker {
       node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
       node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
     )) {
-      const left = this.jsxBoundaryReasons(node.left, depth + 1);
+      // JSX objects are always truthy: an && left operand is a guard, never
+      // rendered output. Preserve scalar guard taint without inspecting JSX.
+      const left = node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+        ? this.taintReasons(node.left)
+        : this.jsxBoundaryReasons(node.left, depth + 1);
       return left.length > 0 ? left.slice(0, 3) : this.jsxBoundaryReasons(node.right, depth + 1);
     }
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {

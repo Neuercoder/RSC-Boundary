@@ -22,6 +22,8 @@ export default function Page() {
     <Client discarded={show ? <span>{(value, "public")}</span> : null} />
     <Client ignored={show && <span>{void value}</span>} />
     <Client discardedJsx={(<span>{value}</span>, <span>public</span>)} />
+    <Client discardedGuard={<span title={value} /> && "public"} />
+    <Client discardedCondition={<span title={value} /> ? "yes" : "no"} />
     <Client ignoredJsx={void (show && <span>{value}</span>)} />
   </>;
 }

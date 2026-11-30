@@ -711,7 +711,7 @@ test("client boundaries inspect conditional JSX branches and logical operands", 
     assert.equal(props.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
   }
   assert.equal(props.filter((f) => f.message.includes("rendered inside")).length, 2);
-  for (const name of ["clean", "cleanLogical", "discarded", "ignored", "discardedJsx", "ignoredJsx"]) {
+  for (const name of ["clean", "cleanLogical", "discarded", "ignored", "discardedJsx", "ignoredJsx", "discardedGuard", "discardedCondition"]) {
     assert.ok(!props.some((f) => f.message.includes(`prop "${name}"`)), name);
   }
   for (const finding of findings) {

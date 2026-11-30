@@ -333,5 +333,5 @@ test("built CLI detects conditional JSX without flagging clean or discarded valu
   assert.equal(exitCode, 1);
   assert.equal(result.length, 10);
   assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
-  assert.ok(!result.some((finding) => /prop "(?:clean|cleanLogical|discarded|ignored|discardedJsx|ignoredJsx)"/.test(finding.message)));
+  assert.ok(!result.some((finding) => /prop "(?:clean|cleanLogical|discarded|ignored|discardedJsx|ignoredJsx|discardedGuard|discardedCondition)"/.test(finding.message)));
 });

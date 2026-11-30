@@ -9,7 +9,8 @@ expressions at local client-component boundaries.
 - Regression fixture: `test/fixtures/conditional-jsx-taint/`
 - Covers both ternary branches, `&&`, `||`, `??`, nested combinations,
   sensitive conditions/operands, and rendered children.
-- Public markup, discarded comma values, and void results stay clean.
+- Public markup, discarded comma values, void results, and JSX used only as
+  a truthiness guard stay clean.
 - Reuses existing findings and provenance; general taint, export, and external
   sink analysis are unchanged. No dependencies or configuration fields added.
 

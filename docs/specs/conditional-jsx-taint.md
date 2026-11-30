@@ -7,8 +7,10 @@ expressions passed to local client components.
 
 ## Behavior
 
-- At existing client-boundary inspection sites, recursively inspect the condition
-  and both branches of a ternary, and both operands of `&&`, `||`, and `??`.
+- At existing client-boundary inspection sites, recursively inspect both branches of
+  a ternary and possible result operands of `&&`, `||`, and `??`.
+  Conditions and `&&` left operands retain existing scalar taint evaluation;
+  JSX used only as a truthiness guard is not rendered output.
 - Reuse explicit JSX inspection for elements, fragments, attributes, spreads, and
   children, including nested combinations of conditional and JSX containers.
 - Preserve existing sensitive-condition/operand detection, environment-source
@@ -31,6 +33,6 @@ external sinks, rules, configuration, and dependencies do not change.
 
 The `conditional-jsx-taint` fixture must produce exactly ten boundary findings:
 eight named props and two rendered-child inputs. Findings preserve environment
-provenance and valid locations. Its six public/discarded/void controls remain
+provenance and valid locations. Its eight public/discarded/void controls remain
 clean, and no export or external-sink findings are introduced. The built CLI
 must emit the same finding count as JSON and exit with code 1.
