@@ -96,7 +96,16 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [nested JSX boundary inspection](docs/milestones/2026-11-29-jsx-container-taint.md) ([specification](docs/specs/jsx-container-taint.md)).
+Latest milestone: [conditional JSX boundary inspection](docs/milestones/2026-11-30-conditional-jsx-taint.md) ([specification](docs/specs/conditional-jsx-taint.md)).
+
+Explicit JSX inspection at local client boundaries now follows ternary branches
+and short-circuit expressions (`&&`, `||`, and `??`), including nested containers.
+Sensitive conditions and values retain source provenance; public markup,
+discarded comma values, and void results remain clean. Inspection is conservative
+across branches and boundary-local, with the existing depth limit.
+Verified with 69 passing tests, build, and lint.
+
+Earlier milestone: [nested JSX boundary inspection](docs/milestones/2026-11-29-jsx-container-taint.md) ([specification](docs/specs/jsx-container-taint.md)).
 
 Sensitive children, attributes, and spreads inside explicit JSX elements and
 fragments passed to local client components are detected. Public markup,

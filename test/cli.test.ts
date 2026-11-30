@@ -318,3 +318,20 @@ test("built CLI detects sensitive JSX containers without flagging public contain
   assert.equal(result.filter((f: { ruleId: string }) => f.ruleId === "rsc/client-boundary-prop").length, 7);
   assert.ok(!result.some((f: { message: string }) => /prop "(?:clean|discarded|ignored)"/.test(f.message)));
 });
+
+test("built CLI detects conditional JSX without flagging clean or discarded values", () => {
+  let stdout = "";
+  let exitCode: number | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "conditional-jsx-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 10);
+  assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+  assert.ok(!result.some((finding) => /prop "(?:clean|cleanLogical|discarded|ignored|discardedJsx|ignoredJsx)"/.test(finding.message)));
+});

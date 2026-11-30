@@ -1951,6 +1951,25 @@ class FileWalker {
     if (ts.isParenthesizedExpression(node)) {
       return this.jsxBoundaryReasons(node.expression, depth + 1);
     }
+    // Inspect each possible value without changing general expression taint or
+    // descending into discarded operands (for example, comma and void).
+    if (ts.isConditionalExpression(node)) {
+      for (const part of [node.condition, node.whenTrue, node.whenFalse]) {
+        const reasons = this.jsxBoundaryReasons(part, depth + 1);
+        if (reasons.length > 0) {
+          return reasons.slice(0, 3);
+        }
+      }
+      return [];
+    }
+    if (ts.isBinaryExpression(node) && (
+      node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+      node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+      node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+    )) {
+      const left = this.jsxBoundaryReasons(node.left, depth + 1);
+      return left.length > 0 ? left.slice(0, 3) : this.jsxBoundaryReasons(node.right, depth + 1);
+    }
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
       const values: ts.Node[] = [];
       if (!ts.isJsxFragment(node)) {

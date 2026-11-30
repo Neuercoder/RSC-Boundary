@@ -700,3 +700,22 @@ test("client boundaries inspect nested JSX child and attribute provenance", () =
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("client boundaries inspect conditional JSX branches and logical operands", () => {
+  const { findings } = analyze(path.join(FIXTURES, "conditional-jsx-taint"));
+  const props = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
+  const expected = ["trueBranch", "falseBranch", "and", "or", "nullish", "nested", "guard", "logicalGuard"];
+  assert.equal(findings.length, 10);
+  assert.equal(props.length, 10);
+  for (const name of expected) {
+    assert.equal(props.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  assert.equal(props.filter((f) => f.message.includes("rendered inside")).length, 2);
+  for (const name of ["clean", "cleanLogical", "discarded", "ignored", "discardedJsx", "ignoredJsx"]) {
+    assert.ok(!props.some((f) => f.message.includes(`prop "${name}"`)), name);
+  }
+  for (const finding of findings) {
+    assert.ok(finding.sources.some((source) => /process\.env/.test(source)), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
