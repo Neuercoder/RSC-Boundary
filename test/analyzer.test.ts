@@ -719,3 +719,22 @@ test("client boundaries inspect conditional JSX branches and logical operands", 
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("client boundaries inspect wrapped JSX result values without discarded operands", () => {
+  const { findings } = analyze(path.join(FIXTURES, "wrapped-jsx-taint"));
+  const props = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
+  const expected = ["asserted", "satisfied", "nonNull", "awaited", "comma", "nested", "conditional", "attribute", "spread"];
+  assert.equal(findings.length, 11);
+  assert.equal(props.length, 11);
+  for (const name of expected) {
+    assert.equal(props.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  assert.equal(props.filter((f) => f.message.includes("rendered inside")).length, 2);
+  for (const name of ["clean", "cleanAwait", "discarded", "discardedScalar", "ignored", "guard", "condition", "nestedDiscarded"]) {
+    assert.ok(!props.some((f) => f.message.includes(`prop "${name}"`)), name);
+  }
+  for (const finding of findings) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});

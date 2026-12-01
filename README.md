@@ -96,7 +96,14 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [conditional JSX boundary inspection](docs/milestones/2026-11-30-conditional-jsx-taint.md) ([specification](docs/specs/conditional-jsx-taint.md)).
+Latest milestone: [wrapped JSX boundary inspection](docs/milestones/2026-12-01-wrapped-jsx-taint.md) ([specification](docs/specs/wrapped-jsx-taint.md)).
+
+Explicit JSX inspection at local client boundaries now follows `as`, `satisfies`,
+non-null assertions, `await`, and comma result expressions, including nested
+wrappers. Public markup, discarded operands, void results, and JSX truthiness
+guards remain clean. Verified with 71 passing tests, build, and lint.
+
+Earlier milestone: [conditional JSX boundary inspection](docs/milestones/2026-11-30-conditional-jsx-taint.md) ([specification](docs/specs/conditional-jsx-taint.md)).
 
 Explicit JSX inspection at local client boundaries now follows ternary branches
 and short-circuit expressions (`&&`, `||`, and `??`), including nested containers.

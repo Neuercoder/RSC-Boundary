@@ -1948,8 +1948,17 @@ class FileWalker {
     if (ts.isJsxExpression(node)) {
       return node.expression ? this.jsxBoundaryReasons(node.expression, depth + 1) : [];
     }
-    if (ts.isParenthesizedExpression(node)) {
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node) ||
+      ts.isAwaitExpression(node)
+    ) {
       return this.jsxBoundaryReasons(node.expression, depth + 1);
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+      return this.jsxBoundaryReasons(node.right, depth + 1);
     }
     // Inspect each possible value without changing general expression taint or
     // descending into discarded operands (for example, comma and void).
