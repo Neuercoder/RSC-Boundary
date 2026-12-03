@@ -1960,6 +1960,16 @@ class FileWalker {
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
       return this.jsxBoundaryReasons(node.right, depth + 1);
     }
+    if (ts.isArrayLiteralExpression(node)) {
+      for (const element of node.elements) {
+        const value = ts.isSpreadElement(element) ? element.expression : element;
+        const reasons = this.jsxBoundaryReasons(value, depth + 1);
+        if (reasons.length > 0) {
+          return reasons.slice(0, 3);
+        }
+      }
+      return [];
+    }
     // Inspect each possible value without changing general expression taint or
     // descending into discarded operands (for example, comma and void).
     if (ts.isConditionalExpression(node)) {

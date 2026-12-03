@@ -96,7 +96,13 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [wrapped JSX boundary inspection](docs/milestones/2026-12-01-wrapped-jsx-taint.md) ([specification](docs/specs/wrapped-jsx-taint.md)).
+Latest milestone: [inline array JSX boundary inspection](docs/milestones/2026-12-03-array-jsx-taint.md) ([specification](docs/specs/array-jsx-taint.md)).
+
+Client boundaries now inspect sensitive JSX inside inline arrays, including
+nested arrays and spreads, without flagging public arrays, discarded values,
+or JSX arrays used only as guards. Analyzer and built-CLI regressions pass.
+
+Earlier milestone: [wrapped JSX boundary inspection](docs/milestones/2026-12-01-wrapped-jsx-taint.md) ([specification](docs/specs/wrapped-jsx-taint.md)).
 
 Explicit JSX inspection at local client boundaries now follows `as`, `satisfies`,
 non-null assertions, `await`, and comma result expressions, including nested

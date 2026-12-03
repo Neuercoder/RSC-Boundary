@@ -352,3 +352,24 @@ test("built CLI detects wrapped JSX without flagging discarded results", () => {
   assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
   assert.ok(!result.some((finding) => /prop "(?:clean|cleanAwait|discarded|discardedScalar|ignored|guard|condition|nestedDiscarded)"/.test(finding.message)));
 });
+
+test("built CLI detects inline JSX arrays with environment provenance", () => {
+  let stdout = "";
+  let exitCode: number | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "array-jsx-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 12);
+  assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+  for (const finding of result) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")));
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+  assert.ok(!result.some((finding) => /prop "(?:clean|empty|discarded|ignored|guard|condition|nestedDiscarded)"/.test(finding.message)));
+});
