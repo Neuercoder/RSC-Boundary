@@ -1970,6 +1970,26 @@ class FileWalker {
       }
       return [];
     }
+    if (ts.isObjectLiteralExpression(node)) {
+      // Keep scalar values, computed keys, shorthands and callable-return
+      // behavior, then inspect JSX carried by inline values and spreads.
+      const scalar = this.taintReasons(node);
+      if (scalar.length > 0) {
+        return scalar.slice(0, 3);
+      }
+      for (const property of node.properties) {
+        const value = ts.isPropertyAssignment(property)
+          ? property.initializer
+          : ts.isSpreadAssignment(property) ? property.expression : undefined;
+        if (value) {
+          const reasons = this.jsxBoundaryReasons(value, depth + 1);
+          if (reasons.length > 0) {
+            return reasons.slice(0, 3);
+          }
+        }
+      }
+      return [];
+    }
     // Inspect each possible value without changing general expression taint or
     // descending into discarded operands (for example, comma and void).
     if (ts.isConditionalExpression(node)) {

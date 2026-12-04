@@ -96,7 +96,13 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [inline array JSX boundary inspection](docs/milestones/2026-12-03-array-jsx-taint.md) ([specification](docs/specs/array-jsx-taint.md)).
+Latest milestone: [inline object JSX boundary inspection](docs/milestones/2026-12-04-object-jsx-taint.md) ([specification](docs/specs/object-jsx-taint.md)).
+
+Client boundaries now also inspect sensitive JSX in inline object property values,
+nested object/array containers, and object spreads, preserving existing scalar
+object taint and public/discarded/guard-only controls.
+
+Previous milestone: [inline array JSX boundary inspection](docs/milestones/2026-12-03-array-jsx-taint.md) ([specification](docs/specs/array-jsx-taint.md)).
 
 Client boundaries now inspect sensitive JSX inside inline arrays, including
 nested arrays and spreads, without flagging public arrays, discarded values,
