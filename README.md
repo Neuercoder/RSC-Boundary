@@ -60,6 +60,8 @@ CI (`.github/workflows/ci.yml`) runs install, build, test, and lint.
 
 ## Documentation
 
+- Immediately invoked function JSX returns: [spec](docs/specs/iife-jsx-taint.md) · [milestone](docs/milestones/2026-12-05-iife-jsx-taint.md)
+
 - Behavior and CLI contract: [docs/specs/core-taint-analysis.md](docs/specs/core-taint-analysis.md)
 - Import path-alias resolution (`@/*`): [docs/specs/path-alias-resolution.md](docs/specs/path-alias-resolution.md)
 - Member JSX components (`<Foo.Bar>`): [docs/specs/member-jsx-components.md](docs/specs/member-jsx-components.md)

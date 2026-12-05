@@ -394,3 +394,26 @@ test("built CLI detects inline JSX object values with environment provenance", (
   }
   assert.ok(!result.some((finding) => /prop "(?:clean|empty|discarded|ignored|guard|condition|nestedDiscarded|callback)"/.test(finding.message)));
 });
+
+test("CLI JSON reports JSX returned by immediately invoked functions", () => {
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "iife-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("Expected scan to fail with boundary violations");
+  } catch (err) {
+    const error = err as { status: number; stdout: string };
+    assert.equal(error.status, 1);
+    stdout = error.stdout.toString();
+  }
+  const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(findings.length, 10);
+  const names = ["concise", "block", "expression", "branch", "nested", "wrapped", "attribute", "scalar"];
+  for (const name of names) {
+    assert.equal(findings.filter((f: { message: string }) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.sources.some((source: string) => source.includes("process.env.PRIVATE_VALUE")));
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
