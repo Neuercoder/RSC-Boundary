@@ -1960,6 +1960,39 @@ class FileWalker {
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
       return this.jsxBoundaryReasons(node.right, depth + 1);
     }
+    if (ts.isCallExpression(node) && node.arguments.length === 0) {
+      let callee: ts.Expression = node.expression;
+      while (ts.isParenthesizedExpression(callee)) {
+        callee = callee.expression;
+      }
+      if (
+        (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)) &&
+        callee.parameters.length === 0 &&
+        !callee.asteriskToken &&
+        !callee.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
+      ) {
+        // Only an immediately invoked, synchronous function contributes its
+        // returned JSX. Merely declaring a callback must not render its body.
+        if (ts.isArrowFunction(callee) && !ts.isBlock(callee.body)) {
+          return this.jsxBoundaryReasons(callee.body, depth + 1);
+        }
+        let result: string[] = [];
+        const visit = (child: ts.Node): void => {
+          if (result.length > 0 || ts.isFunctionLike(child)) {
+            return;
+          }
+          if (ts.isReturnStatement(child) && child.expression) {
+            result = this.jsxBoundaryReasons(child.expression, depth + 1);
+            return;
+          }
+          ts.forEachChild(child, visit);
+        };
+        visit(callee.body);
+        if (result.length > 0) {
+          return result.slice(0, 3);
+        }
+      }
+    }
     if (ts.isArrayLiteralExpression(node)) {
       for (const element of node.elements) {
         const value = ts.isSpreadElement(element) ? element.expression : element;
