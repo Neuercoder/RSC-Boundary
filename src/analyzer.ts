@@ -2005,7 +2005,10 @@ class FileWalker {
         ts.isPropertyAccessExpression(callee) &&
         /^(map|flatMap)$/.test(callee.name.text)
       ) {
-        const argument = node.arguments[0];
+        let argument = node.arguments[0];
+        while (argument && ts.isParenthesizedExpression(argument)) {
+          argument = argument.expression;
+        }
         if (argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))) {
           callback = argument;
         }

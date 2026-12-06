@@ -6,7 +6,8 @@ callbacks when their results cross an existing client boundary.
 
 ## Behavior
 - At boundary inspection sites, inspect a direct property-access `map` or
-  `flatMap` call's first argument when it is an inline arrow/function expression.
+  `flatMap` call's first argument when it is an inline arrow/function expression,
+  unwrapping parentheses around that callback.
 - Inspect concise arrow bodies and explicit block returns, including branches;
   skip nested functions and expressions that are not returned.
 - Recurse through the existing boundary-local JSX/container/wrapper rules.

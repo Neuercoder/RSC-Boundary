@@ -800,7 +800,7 @@ test("client boundaries inspect immediately invoked synchronous JSX returns", ()
 
 test("client boundaries inspect inline collection JSX returns", () => {
   const { findings } = analyze(path.join(FIXTURES, "collection-jsx-taint"));
-  const expected = ["concise", "parameter", "block", "expression", "branch", "flat", "nested", "nestedCall", "wrapped", "attribute", "scalar"];
+  const expected = ["concise", "parenthesized", "parenthesizedFlat", "parameter", "block", "expression", "branch", "flat", "nested", "nestedCall", "wrapped", "attribute", "scalar"];
   assert.equal(findings.length, expected.length + 2);
   const props = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
   assert.equal(props.length, findings.length);

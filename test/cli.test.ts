@@ -429,8 +429,8 @@ test("CLI JSON reports JSX returned by inline collection callbacks", () => {
     stdout = error.stdout.toString();
   }
   const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
-  assert.equal(findings.length, 13);
-  for (const name of ["concise", "parameter", "block", "expression", "branch", "flat", "nested", "nestedCall", "wrapped", "attribute", "scalar"]) {
+  assert.equal(findings.length, 15);
+  for (const name of ["concise", "parenthesized", "parenthesizedFlat", "parameter", "block", "expression", "branch", "flat", "nested", "nestedCall", "wrapped", "attribute", "scalar"]) {
     assert.equal(findings.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
   }
   for (const finding of findings) {

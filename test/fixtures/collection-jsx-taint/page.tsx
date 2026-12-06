@@ -8,6 +8,8 @@ export default function Page() {
   return <>
     <Client
       concise={items.map(() => <span>{value}</span>)}
+      parenthesized={items.map((() => <span>{value}</span>))}
+      parenthesizedFlat={items.flatMap((function () { return [<span>{value}</span>]; }))}
       parameter={items.map((label) => <span title={label}>{value}</span>)}
       block={items.map(() => { return <span>{value}</span>; })}
       expression={items.map(function () { return <span>{value}</span>; })}
