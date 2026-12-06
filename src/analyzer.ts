@@ -1940,6 +1940,35 @@ class FileWalker {
     return null;
   }
 
+  /** Inspect only returned values, never uninvoked nested function bodies. */
+  private jsxFunctionReturnReasons(
+    callback: ts.ArrowFunction | ts.FunctionExpression,
+    depth: number,
+  ): string[] {
+    if (
+      callback.asteriskToken ||
+      callback.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
+    ) {
+      return [];
+    }
+    if (ts.isArrowFunction(callback) && !ts.isBlock(callback.body)) {
+      return this.jsxBoundaryReasons(callback.body, depth + 1);
+    }
+    let result: string[] = [];
+    const visit = (child: ts.Node): void => {
+      if (result.length > 0 || ts.isFunctionLike(child)) {
+        return;
+      }
+      if (ts.isReturnStatement(child) && child.expression) {
+        result = this.jsxBoundaryReasons(child.expression, depth + 1);
+        return;
+      }
+      ts.forEachChild(child, visit);
+    };
+    visit(callback.body);
+    return result.slice(0, 3);
+  }
+
   /** Inspect explicit JSX inputs without modeling a component's rendered output. */
   private jsxBoundaryReasons(node: ts.Node, depth = 0): string[] {
     if (depth > 24) {
@@ -1960,36 +1989,31 @@ class FileWalker {
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
       return this.jsxBoundaryReasons(node.right, depth + 1);
     }
-    if (ts.isCallExpression(node) && node.arguments.length === 0) {
+    if (ts.isCallExpression(node)) {
       let callee: ts.Expression = node.expression;
       while (ts.isParenthesizedExpression(callee)) {
         callee = callee.expression;
       }
+      let callback: ts.ArrowFunction | ts.FunctionExpression | undefined;
       if (
+        node.arguments.length === 0 &&
         (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)) &&
-        callee.parameters.length === 0 &&
-        !callee.asteriskToken &&
-        !callee.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
+        callee.parameters.length === 0
       ) {
-        // Only an immediately invoked, synchronous function contributes its
-        // returned JSX. Merely declaring a callback must not render its body.
-        if (ts.isArrowFunction(callee) && !ts.isBlock(callee.body)) {
-          return this.jsxBoundaryReasons(callee.body, depth + 1);
+        callback = callee;
+      } else if (
+        ts.isPropertyAccessExpression(callee) &&
+        /^(map|flatMap)$/.test(callee.name.text)
+      ) {
+        const argument = node.arguments[0];
+        if (argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))) {
+          callback = argument;
         }
-        let result: string[] = [];
-        const visit = (child: ts.Node): void => {
-          if (result.length > 0 || ts.isFunctionLike(child)) {
-            return;
-          }
-          if (ts.isReturnStatement(child) && child.expression) {
-            result = this.jsxBoundaryReasons(child.expression, depth + 1);
-            return;
-          }
-          ts.forEachChild(child, visit);
-        };
-        visit(callee.body);
-        if (result.length > 0) {
-          return result.slice(0, 3);
+      }
+      if (callback) {
+        const reasons = this.jsxFunctionReturnReasons(callback, depth);
+        if (reasons.length > 0) {
+          return reasons;
         }
       }
     }
