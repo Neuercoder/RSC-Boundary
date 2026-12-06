@@ -98,7 +98,20 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [inline object JSX boundary inspection](docs/milestones/2026-12-04-object-jsx-taint.md) ([specification](docs/specs/object-jsx-taint.md)).
+Latest milestone: [inline collection JSX boundary inspection](docs/milestones/2026-12-06-collection-jsx-taint.md) ([specification](docs/specs/collection-jsx-taint.md)).
+
+Client boundaries now inspect sensitive JSX returned by inline synchronous
+`map` and `flatMap` callbacks, including block returns and nested containers.
+Public returns, discarded JSX, uninvoked nested functions, and callbacks to
+other methods remain clean. This is boundary-local syntactic inspection, not
+type-aware collection analysis.
+
+Previous milestone: [immediately invoked function JSX boundary inspection](docs/milestones/2026-12-05-iife-jsx-taint.md) ([specification](docs/specs/iife-jsx-taint.md)).
+
+Boundary inspection also follows JSX returned by parameterless synchronous
+inline functions invoked without arguments.
+
+Earlier milestone: [inline object JSX boundary inspection](docs/milestones/2026-12-04-object-jsx-taint.md) ([specification](docs/specs/object-jsx-taint.md)).
 
 Client boundaries now also inspect sensitive JSX in inline object property values,
 nested object/array containers, and object spreads, preserving existing scalar

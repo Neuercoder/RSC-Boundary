@@ -797,3 +797,23 @@ test("client boundaries inspect immediately invoked synchronous JSX returns", ()
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("client boundaries inspect inline collection JSX returns", () => {
+  const { findings } = analyze(path.join(FIXTURES, "collection-jsx-taint"));
+  const expected = ["concise", "parenthesized", "parenthesizedFlat", "parameter", "block", "expression", "branch", "flat", "nested", "nestedCall", "wrapped", "attribute", "scalar"];
+  assert.equal(findings.length, expected.length + 2);
+  const props = byRule(findings, RULES.CLIENT_BOUNDARY_PROP);
+  assert.equal(props.length, findings.length);
+  for (const name of expected) {
+    assert.equal(props.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  assert.equal(props.filter((f) => f.message.includes("spread")).length, 1);
+  assert.equal(props.filter((f) => f.message.includes("rendered inside")).length, 1);
+  for (const name of ["clean", "callback", "named", "forEach", "filter", "reduce", "discarded", "nestedCallback", "ignored", "generator", "asyncResult"]) {
+    assert.ok(!props.some((f) => f.message.includes(`prop "${name}"`)), name);
+  }
+  for (const finding of findings) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
