@@ -817,3 +817,21 @@ test("client boundaries inspect inline collection JSX returns", () => {
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("inspects inline JSX returned by string-literal bracket collection calls", () => {
+  const result = analyze(path.join(FIXTURES, "bracket-collection-jsx-taint"));
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  const names = ["mapped", "flattened", "parenthesized", "branch", "nested", "attribute"];
+  assert.equal(result.findings.length, names.length + 2);
+  assert.equal(boundary.length, result.findings.length);
+  for (const name of names) {
+    assert.equal(boundary.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  assert.equal(boundary.filter((f) => f.message.includes("Sensitive values spread")).length, 1);
+  assert.equal(boundary.filter((f) => f.message.includes("Sensitive value is rendered inside")).length, 1);
+  for (const finding of boundary) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.sources.length <= 3);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});

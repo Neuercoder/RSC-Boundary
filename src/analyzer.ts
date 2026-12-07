@@ -2001,15 +2001,20 @@ class FileWalker {
         callee.parameters.length === 0
       ) {
         callback = callee;
-      } else if (
-        ts.isPropertyAccessExpression(callee) &&
-        /^(map|flatMap)$/.test(callee.name.text)
-      ) {
+      } else {
+        const method = ts.isPropertyAccessExpression(callee)
+          ? callee.name.text
+          : ts.isElementAccessExpression(callee) && ts.isStringLiteral(callee.argumentExpression)
+            ? callee.argumentExpression.text
+            : undefined;
         let argument = node.arguments[0];
         while (argument && ts.isParenthesizedExpression(argument)) {
           argument = argument.expression;
         }
-        if (argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))) {
+        if (
+          (method === "map" || method === "flatMap") &&
+          argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))
+        ) {
           callback = argument;
         }
       }
