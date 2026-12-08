@@ -192,3 +192,11 @@ Earlier milestone: [comma-expression result taint](docs/milestones/2026-11-11-co
 Earlier milestone: [computed object-key taint](docs/milestones/2026-11-08-computed-object-key-taint.md) ([specification](docs/specs/computed-object-key-taint.md)).
 
 Earlier milestone: [destructuring-assignment taint](docs/milestones/2026-11-04-destructuring-assignment-taint.md) ([specification](docs/specs/destructuring-assignment-taint.md)).
+
+## Array.from JSX mapper milestone
+
+The [Array.from milestone](docs/milestones/2026-12-08-array-from-jsx-taint.md)
+and [spec](docs/specs/array-from-jsx-taint.md) extend boundary-local inspection
+to sensitive JSX returned by inline synchronous mappers in `Array.from(items,
+mapper)` and quoted bracket equivalents. The mapper is the second argument;
+named, async and generator callbacks remain outside this inspection.

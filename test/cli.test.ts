@@ -461,3 +461,25 @@ test("CLI JSON reports JSX returned by bracket collection callbacks", () => {
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("CLI JSON reports JSX returned by inline Array.from mappers", () => {
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "array-from-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("Expected scan to fail with boundary violations");
+  } catch (err) {
+    const error = err as { status: number; stdout: string };
+    assert.equal(error.status, 1);
+    stdout = error.stdout.toString();
+  }
+  const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(findings.length, 12);
+  for (const name of ["concise", "bracket", "parenthesized", "block", "branch", "nested", "nestedCall", "attribute", "thisArg", "scalar"]) {
+    assert.equal(findings.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
