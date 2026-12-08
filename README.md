@@ -60,6 +60,8 @@ CI (`.github/workflows/ci.yml`) runs install, build, test, and lint.
 
 ## Documentation
 
+- Immediately invoked function JSX returns: [spec](docs/specs/iife-jsx-taint.md) · [milestone](docs/milestones/2026-12-05-iife-jsx-taint.md)
+
 - Behavior and CLI contract: [docs/specs/core-taint-analysis.md](docs/specs/core-taint-analysis.md)
 - Import path-alias resolution (`@/*`): [docs/specs/path-alias-resolution.md](docs/specs/path-alias-resolution.md)
 - Member JSX components (`<Foo.Bar>`): [docs/specs/member-jsx-components.md](docs/specs/member-jsx-components.md)
@@ -69,6 +71,12 @@ CI (`.github/workflows/ci.yml`) runs install, build, test, and lint.
 - Assignment-operator taint (`&&=`, `||=`, `+=` element targets, assignment-expression results): [docs/specs/assignment-taint.md](docs/specs/assignment-taint.md)
 - Comma-expression result taint: [docs/specs/comma-expression-taint.md](docs/specs/comma-expression-taint.md)
 - Computed object-key taint: [docs/specs/computed-object-key-taint.md](docs/specs/computed-object-key-taint.md)
+- Arithmetic and bitwise expression-result taint: [docs/specs/arithmetic-bitwise-taint.md](docs/specs/arithmetic-bitwise-taint.md)
+- Arithmetic and bitwise compound assignments: [docs/specs/compound-arithmetic-taint.md](docs/specs/compound-arithmetic-taint.md)
+- Tagged-template callee taint: [docs/specs/tagged-template-callee-taint.md](docs/specs/tagged-template-callee-taint.md)
+- Object method and getter return taint: [docs/specs/object-callable-return-taint.md](docs/specs/object-callable-return-taint.md)
+- Concise arrow return taint: [docs/specs/concise-arrow-return-taint.md](docs/specs/concise-arrow-return-taint.md)
+- Functional return taint (IIFEs, `.map`, `.flatMap`): [docs/specs/functional-return-taint.md](docs/specs/functional-return-taint.md)
 - Milestone tracker: [docs/milestones/](docs/milestones/)
 
 ## Current status
@@ -90,9 +98,98 @@ expression results). Assignment-taint behavior and limitations are documented
 in the linked spec and milestone. Known limitation (see spec §11): cross-module
 type-aware dataflow is not yet covered.
 
-Latest milestone: [comma-expression result taint](docs/milestones/2026-11-11-comma-expression-taint.md) ([specification](docs/specs/comma-expression-taint.md)).
+Latest milestone: [inline collection JSX boundary inspection](docs/milestones/2026-12-06-collection-jsx-taint.md) ([specification](docs/specs/collection-jsx-taint.md)).
 
-Previous milestone: [computed object-key taint](docs/milestones/2026-11-08-computed-object-key-taint.md) ([specification](docs/specs/computed-object-key-taint.md)).
+Client boundaries now inspect sensitive JSX returned by inline synchronous
+`map` and `flatMap` callbacks, including block returns and nested containers.
+Public returns, discarded JSX, uninvoked nested functions, and callbacks to
+other methods remain clean. This is boundary-local syntactic inspection, not
+type-aware collection analysis.
+
+Previous milestone: [immediately invoked function JSX boundary inspection](docs/milestones/2026-12-05-iife-jsx-taint.md) ([specification](docs/specs/iife-jsx-taint.md)).
+
+Boundary inspection also follows JSX returned by parameterless synchronous
+inline functions invoked without arguments.
+
+Earlier milestone: [inline object JSX boundary inspection](docs/milestones/2026-12-04-object-jsx-taint.md) ([specification](docs/specs/object-jsx-taint.md)).
+
+Client boundaries now also inspect sensitive JSX in inline object property values,
+nested object/array containers, and object spreads, preserving existing scalar
+object taint and public/discarded/guard-only controls.
+
+Previous milestone: [inline array JSX boundary inspection](docs/milestones/2026-12-03-array-jsx-taint.md) ([specification](docs/specs/array-jsx-taint.md)).
+
+Client boundaries now inspect sensitive JSX inside inline arrays, including
+nested arrays and spreads, without flagging public arrays, discarded values,
+or JSX arrays used only as guards. Analyzer and built-CLI regressions pass.
+
+Earlier milestone: [wrapped JSX boundary inspection](docs/milestones/2026-12-01-wrapped-jsx-taint.md) ([specification](docs/specs/wrapped-jsx-taint.md)).
+
+Explicit JSX inspection at local client boundaries now follows `as`, `satisfies`,
+non-null assertions, `await`, and comma result expressions, including nested
+wrappers. Public markup, discarded operands, void results, and JSX truthiness
+guards remain clean. Verified with 71 passing tests, build, and lint.
+
+Earlier milestone: [conditional JSX boundary inspection](docs/milestones/2026-11-30-conditional-jsx-taint.md) ([specification](docs/specs/conditional-jsx-taint.md)).
+
+Explicit JSX inspection at local client boundaries now follows ternary branches
+and short-circuit expressions (`&&`, `||`, and `??`), including nested containers.
+Sensitive conditions and values retain source provenance; public markup,
+discarded comma values, and void results remain clean. Inspection is conservative
+across branches and boundary-local, with the existing depth limit.
+Verified with 69 passing tests, build, and lint.
+
+Earlier milestone: [nested JSX boundary inspection](docs/milestones/2026-11-29-jsx-container-taint.md) ([specification](docs/specs/jsx-container-taint.md)).
+
+Sensitive children, attributes, and spreads inside explicit JSX elements and
+fragments passed to local client components are detected. Public markup,
+comments, discarded comma operands, and void results remain clean.
+Verified with 67 passing tests, build, and lint.
+
+Earlier milestone: [constructor-source taint](docs/milestones/2026-11-28-constructor-source-taint.md) ([specification](docs/specs/constructor-source-taint.md)).
+
+Configured data sources are recognized in constructor invocations as well as
+calls and tagged templates. Sensitive arguments keep their provenance; public
+constructors and discarded results stay clean.
+Verified with 65 passing tests, build, and lint.
+
+Earlier milestone: [delete-result taint](docs/milestones/2026-11-27-delete-result-taint.md) ([specification](docs/specs/delete-result-taint.md)).
+
+Sensitive deletion results retain provenance across client props, external sinks,
+and server exports. Public properties and discarded results stay clean.
+Verified with 62 passing tests, build, and lint.
+
+Earlier milestone: [process environment source recognition](docs/milestones/2026-11-26-process-env-access.md) ([specification](docs/specs/process-env-access.md)).
+
+Static bracket access to `process["env"]` is recognized alongside `process.env`, while unrelated process metadata stays clean.
+
+Earlier milestone: [suppression selector validation](docs/milestones/2026-11-25-suppression-validation.md) ([specification](docs/specs/suppression-validation.md)).
+Malformed entries can no longer silently hide findings; valid suppression
+matching is unchanged. Verification: 58 passing tests, build, and lint.
+
+Earlier milestone: [element-access key taint](docs/milestones/2026-11-24-element-key-taint.md) ([specification](docs/specs/element-key-taint.md)).
+
+Computed object/array lookups preserve sensitive-key provenance, including optional access and composed keys. Public lookups, discarded values, and void results stay clean. Verified with 55 passing tests, build, and lint.
+
+Earlier milestone: [comparison-result taint](docs/milestones/2026-11-22-comparison-result-taint.md) ([specification](docs/specs/comparison-result-taint.md)).
+
+Earlier milestone: [typeof-result taint](docs/milestones/2026-11-21-typeof-result-taint.md) ([specification](docs/specs/typeof-result-taint.md)).
+
+Earlier milestone: [functional return taint](docs/milestones/2026-11-20-functional-return-taint.md) ([specification](docs/specs/functional-return-taint.md)).
+
+Previous milestone: [concise arrow return taint](docs/milestones/2026-11-18-concise-arrow-return-taint.md) ([specification](docs/specs/concise-arrow-return-taint.md)).
+
+Earlier milestone: [object method and getter return taint](docs/milestones/2026-11-17-object-callable-return-taint.md) ([specification](docs/specs/object-callable-return-taint.md)).
+
+Earlier milestone: [tagged-template callee taint](docs/milestones/2026-11-16-tagged-template-callee-taint.md) ([specification](docs/specs/tagged-template-callee-taint.md)).
+
+Earlier milestone: [arithmetic and bitwise compound-assignment taint](docs/milestones/2026-11-15-compound-arithmetic-taint.md) ([specification](docs/specs/compound-arithmetic-taint.md)).
+
+Earlier milestone: [arithmetic and bitwise expression-result taint](docs/milestones/2026-11-14-arithmetic-bitwise-taint.md) ([specification](docs/specs/arithmetic-bitwise-taint.md)).
+
+Earlier milestone: [comma-expression result taint](docs/milestones/2026-11-11-comma-expression-taint.md) ([specification](docs/specs/comma-expression-taint.md)).
+
+Earlier milestone: [computed object-key taint](docs/milestones/2026-11-08-computed-object-key-taint.md) ([specification](docs/specs/computed-object-key-taint.md)).
 
 Earlier milestone: [destructuring-assignment taint](docs/milestones/2026-11-04-destructuring-assignment-taint.md) ([specification](docs/specs/destructuring-assignment-taint.md)).
 
@@ -100,3 +197,11 @@ Also implemented: [recursive binding-pattern taint](docs/milestones/2026-11-06-b
 
 Nested declaration and parameter defaults and sensitive-member reads now propagate
 to leaf destinations, including object/array patterns and rest bindings.
+
+## Array.from JSX mapper milestone
+
+The [Array.from milestone](docs/milestones/2026-12-08-array-from-jsx-taint.md)
+and [spec](docs/specs/array-from-jsx-taint.md) extend boundary-local inspection
+to sensitive JSX returned by inline synchronous mappers in `Array.from(items,
+mapper)` and quoted bracket equivalents. The mapper is the second argument;
+named, async and generator callbacks remain outside this inspection.

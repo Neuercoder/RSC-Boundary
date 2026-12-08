@@ -14,6 +14,7 @@ const MEMBER_JSX = path.join(FIXTURES, "member-jsx");
 const RE_EXPORT = path.join(FIXTURES, "re-export");
 const AWAIT_TAINT = path.join(FIXTURES, "await-taint");
 const ITERATION_TAINT = path.join(FIXTURES, "iteration-taint");
+const FUNCTIONAL_TAINT = path.join(FIXTURES, "functional-taint");
 const CLI = path.resolve(__dirname, "..", "..", "dist", "cli.js");
 
 test("runScan reports findings and exit code 1 for a leaking fixture", () => {
@@ -156,6 +157,13 @@ test("runScan flags iteration/collection leaks end to end", () => {
   assert.equal(boundary.length, 4, JSON.stringify(result.findings, null, 2));
 });
 
+test("runScan flags immediately invoked function and collection-transform leaks", () => {
+  const result = runScan([FUNCTIONAL_TAINT, "--json"], process.cwd());
+  assert.equal(result.code, 1);
+  const boundary = result.findings.filter((finding) => finding.ruleId === "rsc/client-boundary-prop");
+  assert.equal(boundary.length, 11, JSON.stringify(result.findings, null, 2));
+});
+
 test("runScan reports assignment leaks end to end", () => {
   const result = runScan([path.join(FIXTURES, "assignment-taint"), "--json"], process.cwd());
   assert.equal(result.code, 1);
@@ -202,4 +210,293 @@ test("runScan reports computed-object-key leaks end to end", () => {
   assert.equal(result.code, 1);
   assert.equal(result.findings.length, 8, JSON.stringify(result.findings, null, 2));
   assert.ok(result.findings.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+});
+
+test("built CLI detects typeof-derived leaks while excluding public and void results", () => {
+  let output = "";
+  try {
+    execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "typeof-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("expected exit code 1");
+  } catch (error) {
+    const err = error as { status: number; stdout: string };
+    assert.equal(err.status, 1);
+    output = err.stdout;
+  }
+  const parsed = JSON.parse(output);
+  assert.equal(parsed.length, 9);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/client-boundary-prop").length, 7);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/server-only-export").length, 1);
+});
+
+test("built CLI detects comparison-derived leaks while excluding public results", () => {
+  let output = "";
+  try {
+    execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "comparison-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("expected exit code 1");
+  } catch (error) {
+    const err = error as { status: number; stdout: string };
+    assert.equal(err.status, 1);
+    output = err.stdout;
+  }
+  const parsed = JSON.parse(output);
+  assert.equal(parsed.length, 28);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/client-boundary-prop").length, 26);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((f: { ruleId: string }) => f.ruleId === "rsc/server-only-export").length, 1);
+});
+
+test("built CLI reports element-key taint with no clean-control findings", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "element-key-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 12);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 14);
+});
+
+test("built CLI distinguishes environment sources from process metadata", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "process-env-access"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 6);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 8);
+});
+
+test("built CLI reports sensitive delete results but not public or discarded results", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "delete-result-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 8);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 10);
+});
+
+test("built CLI recognizes configured constructor sources and clean controls", () => {
+  let status = 0;
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "constructor-source-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const execError = error as { status?: number; stdout?: string };
+    status = execError.status ?? -1;
+    stdout = execError.stdout ?? "";
+  }
+  assert.equal(status, 1);
+  const parsed = JSON.parse(stdout) as { ruleId: string }[];
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/client-boundary-prop").length, 10);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/external-sink").length, 1);
+  assert.equal(parsed.filter((finding) => finding.ruleId === "rsc/server-only-export").length, 1);
+  assert.equal(parsed.length, 12);
+});
+
+test("built CLI detects sensitive JSX containers without flagging public containers", () => {
+  const root = path.join(FIXTURES, "jsx-container-taint");
+  let stdout = "";
+  let exitCode: number | string | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", root, "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 7);
+  assert.equal(result.filter((f: { ruleId: string }) => f.ruleId === "rsc/client-boundary-prop").length, 7);
+  assert.ok(!result.some((f: { message: string }) => /prop "(?:clean|discarded|ignored)"/.test(f.message)));
+});
+
+test("built CLI detects conditional JSX without flagging clean or discarded values", () => {
+  let stdout = "";
+  let exitCode: number | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "conditional-jsx-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 10);
+  assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+  assert.ok(!result.some((finding) => /prop "(?:clean|cleanLogical|discarded|ignored|discardedJsx|ignoredJsx|discardedGuard|discardedCondition)"/.test(finding.message)));
+});
+
+test("built CLI detects wrapped JSX without flagging discarded results", () => {
+  let stdout = "";
+  let exitCode: number | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "wrapped-jsx-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 11);
+  assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+  assert.ok(!result.some((finding) => /prop "(?:clean|cleanAwait|discarded|discardedScalar|ignored|guard|condition|nestedDiscarded)"/.test(finding.message)));
+});
+
+test("built CLI detects inline JSX arrays with environment provenance", () => {
+  let stdout = "";
+  let exitCode: number | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "array-jsx-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 12);
+  assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+  for (const finding of result) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")));
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+  assert.ok(!result.some((finding) => /prop "(?:clean|empty|discarded|ignored|guard|condition|nestedDiscarded)"/.test(finding.message)));
+});
+
+test("built CLI detects inline JSX object values with environment provenance", () => {
+  let stdout = "";
+  let exitCode: number | null = null;
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "object-jsx-taint"), "--json"], { encoding: "utf8" });
+  } catch (error) {
+    const failure = error as { stdout: string; status: number };
+    stdout = failure.stdout;
+    exitCode = failure.status;
+  }
+  const result = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(exitCode, 1);
+  assert.equal(result.length, 15);
+  assert.ok(result.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+  for (const finding of result) {
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")));
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+  assert.ok(!result.some((finding) => /prop "(?:clean|empty|discarded|ignored|guard|condition|nestedDiscarded|callback)"/.test(finding.message)));
+});
+
+test("CLI JSON reports JSX returned by immediately invoked functions", () => {
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "iife-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("Expected scan to fail with boundary violations");
+  } catch (err) {
+    const error = err as { status: number; stdout: string };
+    assert.equal(error.status, 1);
+    stdout = error.stdout.toString();
+  }
+  const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(findings.length, 10);
+  const names = ["concise", "block", "expression", "branch", "nested", "wrapped", "attribute", "scalar"];
+  for (const name of names) {
+    assert.equal(findings.filter((f: { message: string }) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.sources.some((source: string) => source.includes("process.env.PRIVATE_VALUE")));
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
+
+test("CLI JSON reports JSX returned by inline collection callbacks", () => {
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "collection-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("Expected scan to fail with boundary violations");
+  } catch (err) {
+    const error = err as { status: number; stdout: string };
+    assert.equal(error.status, 1);
+    stdout = error.stdout.toString();
+  }
+  const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(findings.length, 15);
+  for (const name of ["concise", "parenthesized", "parenthesizedFlat", "parameter", "block", "expression", "branch", "flat", "nested", "nestedCall", "wrapped", "attribute", "scalar"]) {
+    assert.equal(findings.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
+
+test("CLI JSON reports JSX returned by bracket collection callbacks", () => {
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "bracket-collection-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("Expected scan to fail with boundary violations");
+  } catch (err) {
+    const error = err as { status: number; stdout: string };
+    assert.equal(error.status, 1);
+    stdout = error.stdout.toString();
+  }
+  const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(findings.length, 8);
+  for (const name of ["mapped", "flattened", "parenthesized", "branch", "nested", "attribute"]) {
+    assert.equal(findings.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
+
+test("CLI JSON reports JSX returned by inline Array.from mappers", () => {
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "array-from-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("Expected scan to fail with boundary violations");
+  } catch (err) {
+    const error = err as { status: number; stdout: string };
+    assert.equal(error.status, 1);
+    stdout = error.stdout.toString();
+  }
+  const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(findings.length, 12);
+  for (const name of ["concise", "bracket", "parenthesized", "block", "branch", "nested", "nestedCall", "attribute", "thisArg", "scalar"]) {
+    assert.equal(findings.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
 });

@@ -24,7 +24,24 @@ import * as fs from "fs";
 import * as path from "path";
 import * as ts from "typescript";
 
-import { RscBoundaryConfig, Suppression } from "./config";
+import { isSuppression, RscBoundaryConfig, Suppression } from "./config";
+
+// These assignments both return a value derived from their operands and
+// update their target. Keep expression evaluation and target tracking aligned.
+const ARITHMETIC_COMPOUND_ASSIGNMENTS = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.PlusEqualsToken,
+  ts.SyntaxKind.MinusEqualsToken,
+  ts.SyntaxKind.AsteriskEqualsToken,
+  ts.SyntaxKind.SlashEqualsToken,
+  ts.SyntaxKind.PercentEqualsToken,
+  ts.SyntaxKind.AsteriskAsteriskEqualsToken,
+  ts.SyntaxKind.LessThanLessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanGreaterThanEqualsToken,
+  ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
+  ts.SyntaxKind.AmpersandEqualsToken,
+  ts.SyntaxKind.BarEqualsToken,
+  ts.SyntaxKind.CaretEqualsToken,
+]);
 
 export interface Finding {
   file: string;
@@ -294,6 +311,9 @@ export function analyzeFiles(files: string[], options: AnalyzeOptions = {}): Ana
 
 function isSuppressed(finding: Finding, suppress: Suppression[]): boolean {
   return suppress.some((rule) => {
+    if (!isSuppression(rule)) {
+      return false;
+    }
     if (rule.file !== undefined && !finding.file.includes(rule.file)) {
       return false;
     }
@@ -1003,13 +1023,19 @@ class FileWalker {
     }
   }
 
-  /** First tainted return expression found in `fn`'s body (skipping nested functions). */
-  private functionReturnsTainted(fn: ts.FunctionLikeDeclaration): string[] | null {
+  /** First tainted explicit or concise return (skipping nested functions). */
+  private functionReturnsTainted(fn: ts.FunctionLikeDeclaration, depth = 0): string[] | null {
+    // Expression-bodied arrows have no ReturnStatement node, but their body
+    // is still the value returned at every call site.
+    if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) {
+      const reasons = this.taintReasonsWorker(fn.body, depth + 1);
+      return reasons.length > 0 ? reasons.slice(0, 3) : null;
+    }
     let result: string[] | null = null;
     const visit = (node: ts.Node): void => {
       if (ts.isReturnStatement(node)) {
         if (node.expression) {
-          const reasons = this.taintReasons(node.expression);
+          const reasons = this.taintReasonsWorker(node.expression, depth + 1);
           if (reasons.length > 0) {
             result = result ?? reasons.slice(0, 3);
           }
@@ -1115,7 +1141,7 @@ class FileWalker {
       }
       return;
     }
-    if (token === ts.SyntaxKind.PlusEqualsToken) {
+    if (ARITHMETIC_COMPOUND_ASSIGNMENTS.has(token)) {
       const lhs = node.left;
       if (
         (ts.isIdentifier(lhs) || ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs)) &&
@@ -1480,7 +1506,7 @@ class FileWalker {
     if (call.arguments.length === 0) {
       return;
     }
-    const callback = call.arguments[call.arguments.length - 1];
+    const callback = call.arguments[0];
     if (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)) {
       return;
     }
@@ -1492,6 +1518,31 @@ class FileWalker {
       return;
     }
     this.bindNames(callback.parameters[0].name, receiverReasons);
+  }
+
+  /**
+   * Taint-producing call shapes whose result is determined by an inline
+   * function body: immediately invoked functions and collection transforms
+   * (`map` / `flatMap`). A callback to another method is not assumed to feed
+   * its return value into the result (for example, `forEach`).
+   */
+  private inlineFunctionResultReasons(call: ts.CallExpression, depth: number): string[] {
+    let callee: ts.Expression = call.expression;
+    while (ts.isParenthesizedExpression(callee)) {
+      callee = callee.expression;
+    }
+    if (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)) {
+      return this.functionReturnsTainted(callee, depth) ?? [];
+    }
+    if (!ts.isPropertyAccessExpression(callee) || !/^(map|flatMap)$/.test(callee.name.text)) {
+      return [];
+    }
+    const callback = call.arguments[0];
+    if (!callback || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))) {
+      return [];
+    }
+    const reasons = this.functionReturnsTainted(callback, depth);
+    return reasons ? [`result of call ${this.describe(call)}`, ...reasons].slice(0, 3) : [];
   }
 
   /**
@@ -1887,6 +1938,177 @@ class FileWalker {
     return null;
   }
 
+  /** Inspect only returned values, never uninvoked nested function bodies. */
+  private jsxFunctionReturnReasons(
+    callback: ts.ArrowFunction | ts.FunctionExpression,
+    depth: number,
+  ): string[] {
+    if (
+      callback.asteriskToken ||
+      callback.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
+    ) {
+      return [];
+    }
+    if (ts.isArrowFunction(callback) && !ts.isBlock(callback.body)) {
+      return this.jsxBoundaryReasons(callback.body, depth + 1);
+    }
+    let result: string[] = [];
+    const visit = (child: ts.Node): void => {
+      if (result.length > 0 || ts.isFunctionLike(child)) {
+        return;
+      }
+      if (ts.isReturnStatement(child) && child.expression) {
+        result = this.jsxBoundaryReasons(child.expression, depth + 1);
+        return;
+      }
+      ts.forEachChild(child, visit);
+    };
+    visit(callback.body);
+    return result.slice(0, 3);
+  }
+
+  /** Inspect explicit JSX inputs without modeling a component's rendered output. */
+  private jsxBoundaryReasons(node: ts.Node, depth = 0): string[] {
+    if (depth > 24) {
+      return [];
+    }
+    if (ts.isJsxExpression(node)) {
+      return node.expression ? this.jsxBoundaryReasons(node.expression, depth + 1) : [];
+    }
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node) ||
+      ts.isAwaitExpression(node)
+    ) {
+      return this.jsxBoundaryReasons(node.expression, depth + 1);
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+      return this.jsxBoundaryReasons(node.right, depth + 1);
+    }
+    if (ts.isCallExpression(node)) {
+      let callee: ts.Expression = node.expression;
+      while (ts.isParenthesizedExpression(callee)) {
+        callee = callee.expression;
+      }
+      let callback: ts.ArrowFunction | ts.FunctionExpression | undefined;
+      if (
+        node.arguments.length === 0 &&
+        (ts.isArrowFunction(callee) || ts.isFunctionExpression(callee)) &&
+        callee.parameters.length === 0
+      ) {
+        callback = callee;
+      } else {
+        const method = ts.isPropertyAccessExpression(callee)
+          ? callee.name.text
+          : ts.isElementAccessExpression(callee) && ts.isStringLiteral(callee.argumentExpression)
+            ? callee.argumentExpression.text
+            : undefined;
+        // Array.from's result mapper is its second argument, unlike map/flatMap.
+        const arrayFrom = method === "from" &&
+          (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
+          ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
+        let argument = node.arguments[arrayFrom ? 1 : 0];
+        while (argument && ts.isParenthesizedExpression(argument)) {
+          argument = argument.expression;
+        }
+        if (
+          (method === "map" || method === "flatMap" || arrayFrom) &&
+          argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))
+        ) {
+          callback = argument;
+        }
+      }
+      if (callback) {
+        const reasons = this.jsxFunctionReturnReasons(callback, depth);
+        if (reasons.length > 0) {
+          return reasons;
+        }
+      }
+    }
+    if (ts.isArrayLiteralExpression(node)) {
+      for (const element of node.elements) {
+        const value = ts.isSpreadElement(element) ? element.expression : element;
+        const reasons = this.jsxBoundaryReasons(value, depth + 1);
+        if (reasons.length > 0) {
+          return reasons.slice(0, 3);
+        }
+      }
+      return [];
+    }
+    if (ts.isObjectLiteralExpression(node)) {
+      // Keep scalar values, computed keys, shorthands and callable-return
+      // behavior, then inspect JSX carried by inline values and spreads.
+      const scalar = this.taintReasons(node);
+      if (scalar.length > 0) {
+        return scalar.slice(0, 3);
+      }
+      for (const property of node.properties) {
+        const value = ts.isPropertyAssignment(property)
+          ? property.initializer
+          : ts.isSpreadAssignment(property) ? property.expression : undefined;
+        if (value) {
+          const reasons = this.jsxBoundaryReasons(value, depth + 1);
+          if (reasons.length > 0) {
+            return reasons.slice(0, 3);
+          }
+        }
+      }
+      return [];
+    }
+    // Inspect each possible value without changing general expression taint or
+    // descending into discarded operands (for example, comma and void).
+    if (ts.isConditionalExpression(node)) {
+      const condition = this.taintReasons(node.condition);
+      if (condition.length > 0) {
+        return condition.slice(0, 3);
+      }
+      for (const part of [node.whenTrue, node.whenFalse]) {
+        const reasons = this.jsxBoundaryReasons(part, depth + 1);
+        if (reasons.length > 0) {
+          return reasons.slice(0, 3);
+        }
+      }
+      return [];
+    }
+    if (ts.isBinaryExpression(node) && (
+      node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+      node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+      node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+    )) {
+      // JSX objects are always truthy: an && left operand is a guard, never
+      // rendered output. Preserve scalar guard taint without inspecting JSX.
+      const left = node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+        ? this.taintReasons(node.left)
+        : this.jsxBoundaryReasons(node.left, depth + 1);
+      return left.length > 0 ? left.slice(0, 3) : this.jsxBoundaryReasons(node.right, depth + 1);
+    }
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
+      const values: ts.Node[] = [];
+      if (!ts.isJsxFragment(node)) {
+        const opening = ts.isJsxElement(node) ? node.openingElement : node;
+        for (const attribute of opening.attributes.properties) {
+          const value = ts.isJsxSpreadAttribute(attribute) ? attribute.expression : attribute.initializer;
+          if (value) {
+            values.push(value);
+          }
+        }
+      }
+      if (!ts.isJsxSelfClosingElement(node)) {
+        values.push(...node.children);
+      }
+      for (const value of values) {
+        const reasons = this.jsxBoundaryReasons(value, depth + 1);
+        if (reasons.length > 0) {
+          return reasons.slice(0, 3);
+        }
+      }
+      return [];
+    }
+    return this.taintReasons(node);
+  }
+
   private processJsx(node: ts.JsxElement | ts.JsxSelfClosingElement): void {
     if (this.analysis.isClient) {
       return; // already in the browser; upstream sources were flagged elsewhere
@@ -1904,7 +2126,7 @@ class FileWalker {
         const expr = initializer && ts.isJsxExpression(initializer) ? initializer.expression : undefined;
         const propName = ts.isIdentifier(property.name) ? property.name.text : property.getText(this.analysis.sf);
         if (expr) {
-          const reasons = this.taintReasons(expr);
+          const reasons = this.jsxBoundaryReasons(expr);
           if (reasons.length > 0) {
             this.emit(
               node,
@@ -1916,7 +2138,7 @@ class FileWalker {
           }
         }
       } else if (ts.isJsxSpreadAttribute(property)) {
-        const reasons = this.taintReasons(property.expression);
+        const reasons = this.jsxBoundaryReasons(property.expression);
         if (reasons.length > 0) {
           this.emit(
             node,
@@ -1931,17 +2153,15 @@ class FileWalker {
 
     if (ts.isJsxElement(node)) {
       for (const child of node.children) {
-        if (ts.isJsxExpression(child) && child.expression) {
-          const reasons = this.taintReasons(child.expression);
-          if (reasons.length > 0) {
-            this.emit(
-              node,
-              RULES.CLIENT_BOUNDARY_PROP,
-              "error",
-              `Sensitive value is rendered inside client component <${tagText}>`,
-              reasons,
-            );
-          }
+        const reasons = this.jsxBoundaryReasons(child);
+        if (reasons.length > 0) {
+          this.emit(
+            node,
+            RULES.CLIENT_BOUNDARY_PROP,
+            "error",
+            `Sensitive value is rendered inside client component <${tagText}>`,
+            reasons,
+          );
         }
       }
     }
@@ -1985,8 +2205,8 @@ class FileWalker {
         const access = node as ts.PropertyAccessExpression;
         const base = access.expression;
         const name = access.name.text;
-        if (ts.isIdentifier(base) && base.text === "process") {
-          return [name === "env" ? "process.env" : `process.env.${name}`];
+        if (ts.isIdentifier(base) && base.text === "process" && name === "env") {
+          return ["process.env"];
         }
         const tracked = this.analysis.taint.get(access.getText(this.analysis.sf));
         if (tracked) {
@@ -2007,16 +2227,37 @@ class FileWalker {
       }
       case ts.SyntaxKind.ElementAccessExpression: {
         const access = node as ts.ElementAccessExpression;
+        const key = access.argumentExpression;
+        if (
+          ts.isIdentifier(access.expression) && access.expression.text === "process" &&
+          key && (ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key)) &&
+          key.text === "env"
+        ) {
+          return ["process.env"];
+        }
         const tracked = this.analysis.taint.get(access.getText(this.analysis.sf));
         if (tracked) {
           return tracked.slice(0, 3);
         }
-        return this.taintReasonsWorker(access.expression, depth + 1);
+        const base = this.taintReasonsWorker(access.expression, depth + 1);
+        if (base.length > 0) {
+          return base.slice(0, 3);
+        }
+        // A sensitive key can reveal server data by selecting a public value.
+        return access.argumentExpression
+          ? this.taintReasonsWorker(access.argumentExpression, depth + 1)
+          : [];
       }
       case ts.SyntaxKind.CallExpression:
       case ts.SyntaxKind.NewExpression: {
         const call = node as ts.CallExpression | ts.NewExpression;
         this.bindCallbackParameters(call);
+        if (ts.isCallExpression(call)) {
+          const inlineResultReasons = this.inlineFunctionResultReasons(call, depth);
+          if (inlineResultReasons.length > 0) {
+            return inlineResultReasons.slice(0, 3);
+          }
+        }
         for (const arg of call.arguments ?? []) {
           const argReasons = this.taintReasonsWorker(arg, depth + 1);
           if (argReasons.length > 0) {
@@ -2027,11 +2268,14 @@ class FileWalker {
         if (calleeReasons.length > 0) {
           return calleeReasons.slice(0, 3);
         }
+        // Configured sources also produce sensitive values when constructed.
+        // Keep argument/callee provenance ahead of this fallback, as for calls.
+        const callee = call.expression.getText(this.analysis.sf);
+        if (this.callRE.some((re) => re.test(callee))) {
+          const operation = ts.isNewExpression(call) ? "new" : "call";
+          return [`${operation} ${callee} (data source)`];
+        }
         if (ts.isCallExpression(call)) {
-          const callee = call.expression.getText(this.analysis.sf);
-          if (this.callRE.some((re) => re.test(callee))) {
-            return [`call ${callee} (data source)`];
-          }
           if (
             this.analysis.serverReason &&
             ts.isIdentifier(call.expression) &&
@@ -2049,16 +2293,17 @@ class FileWalker {
           return [`tagged template ${tagText} (data source)`];
         }
         const template = tagged.template;
-        if (ts.isNoSubstitutionTemplateLiteral(template)) {
-          return [];
-        }
-        for (const span of template.templateSpans) {
-          const reasons = this.taintReasonsWorker(span.expression, depth + 1);
-          if (reasons.length > 0) {
-            return reasons.slice(0, 3);
+        if (ts.isTemplateExpression(template)) {
+          for (const span of template.templateSpans) {
+            const reasons = this.taintReasonsWorker(span.expression, depth + 1);
+            if (reasons.length > 0) {
+              return reasons.slice(0, 3);
+            }
           }
         }
-        return [];
+        // Tags are callees too: a server binding or a function returning
+        // sensitive data taints the result even without interpolations.
+        return this.taintReasonsWorker(tagged.tag, depth + 1);
       }
       case ts.SyntaxKind.TemplateExpression: {
         const template = node as ts.TemplateExpression;
@@ -2080,10 +2325,31 @@ class FileWalker {
         }
         if (
           op === ts.SyntaxKind.PlusToken ||
+          op === ts.SyntaxKind.MinusToken ||
+          op === ts.SyntaxKind.AsteriskToken ||
+          op === ts.SyntaxKind.SlashToken ||
+          op === ts.SyntaxKind.PercentToken ||
+          op === ts.SyntaxKind.AsteriskAsteriskToken ||
+          op === ts.SyntaxKind.LessThanLessThanToken ||
+          op === ts.SyntaxKind.GreaterThanGreaterThanToken ||
+          op === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken ||
+          op === ts.SyntaxKind.AmpersandToken ||
+          op === ts.SyntaxKind.BarToken ||
+          op === ts.SyntaxKind.CaretToken ||
+          op === ts.SyntaxKind.EqualsEqualsToken ||
+          op === ts.SyntaxKind.ExclamationEqualsToken ||
+          op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+          op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+          op === ts.SyntaxKind.LessThanToken ||
+          op === ts.SyntaxKind.LessThanEqualsToken ||
+          op === ts.SyntaxKind.GreaterThanToken ||
+          op === ts.SyntaxKind.GreaterThanEqualsToken ||
+          op === ts.SyntaxKind.InKeyword ||
+          op === ts.SyntaxKind.InstanceOfKeyword ||
           op === ts.SyntaxKind.QuestionQuestionToken ||
           op === ts.SyntaxKind.AmpersandAmpersandToken ||
           op === ts.SyntaxKind.BarBarToken ||
-          op === ts.SyntaxKind.PlusEqualsToken ||
+          ARITHMETIC_COMPOUND_ASSIGNMENTS.has(op) ||
           op === ts.SyntaxKind.QuestionQuestionEqualsToken ||
           op === ts.SyntaxKind.AmpersandAmpersandEqualsToken ||
           op === ts.SyntaxKind.BarBarEqualsToken
@@ -2125,6 +2391,10 @@ class FileWalker {
       case ts.SyntaxKind.SatisfiesExpression: {
         return this.taintReasonsWorker((node as ts.SatisfiesExpression).expression, depth + 1);
       }
+      case ts.SyntaxKind.TypeOfExpression:
+      case ts.SyntaxKind.DeleteExpression: {
+        return this.taintReasonsWorker((node as ts.TypeOfExpression | ts.DeleteExpression).expression, depth + 1);
+      }
       case ts.SyntaxKind.AwaitExpression: {
         return this.taintReasonsWorker((node as ts.AwaitExpression).expression, depth + 1);
       }
@@ -2145,6 +2415,13 @@ class FileWalker {
           if (ts.isPropertyAssignment(prop)) {
             const reasons = this.taintReasonsWorker(prop.initializer, depth + 1);
             if (reasons.length > 0) {
+              return reasons.slice(0, 3);
+            }
+          } else if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
+            // Object callables expose their returned data just like named
+            // functions. Reuse the return scan so nested functions stay isolated.
+            const reasons = this.functionReturnsTainted(prop);
+            if (reasons) {
               return reasons.slice(0, 3);
             }
           } else if (ts.isSpreadAssignment(prop)) {
