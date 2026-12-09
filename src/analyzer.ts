@@ -2007,10 +2007,21 @@ class FileWalker {
           : ts.isElementAccessExpression(callee) && ts.isStringLiteral(callee.argumentExpression)
             ? callee.argumentExpression.text
             : undefined;
-        // Array.from's result mapper is its second argument, unlike map/flatMap.
-        const arrayFrom = method === "from" &&
+        const arrayConstructor =
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
+        // Array.of carries its arguments as values, not invoked callbacks.
+        if (arrayConstructor && method === "of") {
+          for (const argument of node.arguments) {
+            const value = ts.isSpreadElement(argument) ? argument.expression : argument;
+            const reasons = this.jsxBoundaryReasons(value, depth + 1);
+            if (reasons.length > 0) {
+              return reasons.slice(0, 3);
+            }
+          }
+        }
+        // Array.from's result mapper is its second argument, unlike map/flatMap.
+        const arrayFrom = method === "from" && arrayConstructor;
         let argument = node.arguments[arrayFrom ? 1 : 0];
         while (argument && ts.isParenthesizedExpression(argument)) {
           argument = argument.expression;

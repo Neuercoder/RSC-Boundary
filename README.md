@@ -200,3 +200,11 @@ and [spec](docs/specs/array-from-jsx-taint.md) extend boundary-local inspection
 to sensitive JSX returned by inline synchronous mappers in `Array.from(items,
 mapper)` and quoted bracket equivalents. The mapper is the second argument;
 named, async and generator callbacks remain outside this inspection.
+
+## Array.of JSX values milestone
+
+The [Array.of milestone](docs/milestones/2026-12-09-array-of-jsx-taint.md)
+and [spec](docs/specs/array-of-jsx-taint.md) extend boundary-local inspection to
+sensitive JSX carried by `Array.of(...)` and `Array["of"](...)`. Nested values,
+spread arguments and inline collection mapper results are inspected without
+executing function-valued arguments or changing general expression taint.

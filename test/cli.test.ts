@@ -483,3 +483,26 @@ test("CLI JSON reports JSX returned by inline Array.from mappers", () => {
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("CLI JSON reports JSX values inside Array.of", () => {
+  let stdout = "";
+  try {
+    stdout = execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "array-of-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("Expected scan to fail with boundary violations");
+  } catch (err) {
+    const error = err as { status: number; stdout: string };
+    assert.equal(error.status, 1);
+    stdout = error.stdout.toString();
+  }
+  const findings = JSON.parse(stdout) as { ruleId: string; message: string; sources: string[]; line: number; column: number }[];
+  assert.equal(findings.length, 13);
+  for (const name of ["direct", "bracket", "parenthesized", "later", "nested", "spread", "nestedCall", "mapper", "attribute", "scalar", "multiple"]) {
+    assert.equal(findings.filter((f) => f.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.sources.some((source) => source.includes("process.env.PRIVATE_VALUE")), finding.message);
+    assert.ok(finding.sources.length <= 3);
+    assert.ok(finding.line > 0 && finding.column > 0);
+  }
+});
