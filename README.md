@@ -208,3 +208,13 @@ and [spec](docs/specs/array-of-jsx-taint.md) extend boundary-local inspection to
 sensitive JSX carried by `Array.of(...)` and `Array["of"](...)`. Nested values,
 spread arguments and inline collection mapper results are inspected without
 executing function-valued arguments or changing general expression taint.
+
+## Mapper-free Array.from JSX values milestone
+
+The [milestone](docs/milestones/2026-12-10-array-from-values-jsx-taint.md)
+and [spec](docs/specs/array-from-values-jsx-taint.md) extend boundary-local
+inspection to inline JSX carried by `Array.from(iterable)` without a mapper,
+including static bracket access and parenthesized callees. Nested containers,
+spreads, and supported collection calls are inspected. Mapper-supplied calls
+continue to inspect mapper returns rather than discarded input JSX. Function
+values, dynamic keys, and spread call arguments are not newly inspected.

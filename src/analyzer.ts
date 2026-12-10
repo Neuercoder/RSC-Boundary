@@ -2022,6 +2022,13 @@ class FileWalker {
         }
         // Array.from's result mapper is its second argument, unlike map/flatMap.
         const arrayFrom = method === "from" && arrayConstructor;
+        // Without a mapper, Array.from preserves the iterable's values.
+        if (arrayFrom && node.arguments.length === 1 && !ts.isSpreadElement(node.arguments[0])) {
+          const reasons = this.jsxBoundaryReasons(node.arguments[0], depth + 1);
+          if (reasons.length > 0) {
+            return reasons.slice(0, 3);
+          }
+        }
         let argument = node.arguments[arrayFrom ? 1 : 0];
         while (argument && ts.isParenthesizedExpression(argument)) {
           argument = argument.expression;
