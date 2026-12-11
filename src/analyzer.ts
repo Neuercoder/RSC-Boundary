@@ -2010,6 +2010,25 @@ class FileWalker {
         const arrayConstructor =
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
+        // Only literal array receivers establish concat's value-preserving semantics.
+        if (
+          method === "concat" &&
+          (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
+        ) {
+          let receiver: ts.Expression = callee.expression;
+          while (ts.isParenthesizedExpression(receiver)) {
+            receiver = receiver.expression;
+          }
+          if (ts.isArrayLiteralExpression(receiver)) {
+            for (const input of [receiver, ...node.arguments]) {
+              const value = ts.isSpreadElement(input) ? input.expression : input;
+              const reasons = this.jsxBoundaryReasons(value, depth + 1);
+              if (reasons.length > 0) {
+                return reasons.slice(0, 3);
+              }
+            }
+          }
+        }
         // Array.of carries its arguments as values, not invoked callbacks.
         if (arrayConstructor && method === "of") {
           for (const argument of node.arguments) {

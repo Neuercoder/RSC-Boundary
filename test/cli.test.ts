@@ -529,3 +529,26 @@ test("CLI JSON reports JSX values inside mapper-free Array.from", () => {
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("built CLI reports literal-array concat JSX boundary values", () => {
+  const fixture = path.join(FIXTURES, "array-concat-jsx-taint");
+  let output = "";
+  try {
+    execFileSync(process.execPath, [CLI, "scan", fixture, "--json"], { encoding: "utf8" });
+    assert.fail("expected concat JSX fixture to exit with violations");
+  } catch (error) {
+    const failure = error as { status?: number; stdout?: string };
+    assert.equal(failure.status, 1);
+    output = failure.stdout ?? "";
+  }
+  const findings = JSON.parse(output) as Array<{
+    ruleId: string; line: number; column: number; sources?: string[];
+  }>;
+  assert.equal(findings.length, 14);
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});

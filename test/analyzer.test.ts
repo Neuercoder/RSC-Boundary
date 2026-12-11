@@ -886,3 +886,23 @@ test("client boundaries inspect inline Array.from JSX iterable values", () => {
     assert.ok(finding.line > 0 && finding.column > 0);
   }
 });
+
+test("inspects literal-array concat JSX values without assuming custom concat semantics", () => {
+  const fixture = path.join(FIXTURES, "array-concat-jsx-taint");
+  const result = analyze(fixture);
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  const props = ["receiver", "direct", "bracket", "parenthesized", "later", "nested", "spread",
+    "receiverSpread", "nestedCall", "attribute", "scalar", "multiple"];
+  assert.equal(boundary.length, props.length + 2);
+  for (const prop of props) {
+    const finding = boundary.find((item) => item.message.includes(`prop "${prop}"`));
+    assert.ok(finding, `missing concat JSX finding for ${prop}`);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+  }
+  assert.ok(boundary.some((finding) => /spread into/.test(finding.message)));
+  assert.ok(boundary.some((finding) => /rendered inside/.test(finding.message)));
+  for (const finding of boundary) {
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});

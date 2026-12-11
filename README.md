@@ -218,3 +218,10 @@ including static bracket access and parenthesized callees. Nested containers,
 spreads, and supported collection calls are inspected. Mapper-supplied calls
 continue to inspect mapper returns rather than discarded input JSX. Function
 values, dynamic keys, and spread call arguments are not newly inspected.
+
+Literal-array `concat` JSX boundary inspection is implemented: receiver elements
+and concatenated inline values are checked for sensitive JSX, including static
+bracket access, parenthesized forms, and spread arguments. String/custom receivers
+and dynamic method names are not newly inspected. See
+[the milestone](docs/milestones/2026-12-11-array-concat-jsx-taint.md) and
+[the specification](docs/specs/array-concat-jsx-taint.md).
