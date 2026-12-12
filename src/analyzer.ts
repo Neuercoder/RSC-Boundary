@@ -2481,6 +2481,20 @@ class FileWalker {
         }
         return [];
       }
+      case ts.SyntaxKind.JsxFragment: {
+        const fragment = node as ts.JsxFragment;
+        for (const child of fragment.children) {
+          const expression = ts.isJsxExpression(child) ? child.expression
+            : ts.isJsxFragment(child) ? child : undefined;
+          if (expression) {
+            const reasons = this.taintReasonsWorker(expression, depth + 1);
+            if (reasons.length > 0) {
+              return reasons.slice(0, 3);
+            }
+          }
+        }
+        return [];
+      }
       case ts.SyntaxKind.ArrayLiteralExpression: {
         const array = node as ts.ArrayLiteralExpression;
         for (const element of array.elements) {
