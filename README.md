@@ -225,3 +225,13 @@ bracket access, parenthesized forms, and spread arguments. String/custom receive
 and dynamic method names are not newly inspected. See
 [the milestone](docs/milestones/2026-12-11-array-concat-jsx-taint.md) and
 [the specification](docs/specs/array-concat-jsx-taint.md).
+
+## Literal-array reverse JSX values milestone
+
+The [milestone](docs/milestones/2026-12-12-array-reverse-jsx-taint.md) and
+[spec](docs/specs/array-reverse-jsx-taint.md) extend boundary-local inspection to
+sensitive JSX preserved by literal-array `reverse()` and `toReversed()` calls.
+Static bracket access, parenthesized forms, spreads, and nested values are
+supported. Ignored call arguments and function-valued elements are not inspected.
+Custom, identifier, and chained receivers, along with dynamic method names,
+remain outside this extension.

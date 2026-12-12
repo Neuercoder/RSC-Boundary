@@ -2010,9 +2010,9 @@ class FileWalker {
         const arrayConstructor =
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
-        // Only literal array receivers establish concat's value-preserving semantics.
+        // Only literal array receivers establish these value-preserving semantics.
         if (
-          method === "concat" &&
+          (method === "concat" || method === "reverse" || method === "toReversed") &&
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
         ) {
           let receiver: ts.Expression = callee.expression;
@@ -2020,7 +2020,8 @@ class FileWalker {
             receiver = receiver.expression;
           }
           if (ts.isArrayLiteralExpression(receiver)) {
-            for (const input of [receiver, ...node.arguments]) {
+            const inputs = method === "concat" ? [receiver, ...node.arguments] : [receiver];
+            for (const input of inputs) {
               const value = ts.isSpreadElement(input) ? input.expression : input;
               const reasons = this.jsxBoundaryReasons(value, depth + 1);
               if (reasons.length > 0) {
