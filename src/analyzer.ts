@@ -2012,7 +2012,8 @@ class FileWalker {
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
         // Only literal array receivers establish these value-preserving semantics.
         if (
-          (method === "concat" || method === "reverse" || method === "toReversed") &&
+          (method === "concat" || method === "reverse" || method === "toReversed" ||
+            method === "sort" || method === "toSorted") &&
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
         ) {
           let receiver: ts.Expression = callee.expression;

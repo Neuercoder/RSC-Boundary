@@ -235,3 +235,9 @@ Static bracket access, parenthesized forms, spreads, and nested values are
 supported. Ignored call arguments and function-valued elements are not inspected.
 Custom, identifier, and chained receivers, along with dynamic method names,
 remain outside this extension.
+
+## Literal-array sort JSX boundary inspection
+
+Inline JSX preserved by literal-array `sort()` and `toSorted()` results is inspected at local client boundaries, including static bracket access, parenthesized forms, nested values, and spreads. Comparator return values are not array elements; function-valued elements are not invoked. Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension.
+
+See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the specification](docs/specs/array-sort-jsx-taint.md).

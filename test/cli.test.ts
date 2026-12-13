@@ -579,3 +579,30 @@ test("built CLI reports literal-array reverse JSX boundary values", () => {
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("built CLI reports literal-array sort JSX boundary values", () => {
+  const fixture = path.join(FIXTURES, "array-sort-jsx-taint");
+  let output = "";
+  try {
+    execFileSync(process.execPath, [CLI, "scan", fixture, "--json"], { encoding: "utf8" });
+    assert.fail("expected sort JSX fixture to exit with violations");
+  } catch (error) {
+    const failure = error as { status?: number; stdout?: string };
+    assert.equal(failure.status, 1);
+    output = failure.stdout ?? "";
+  }
+  const findings = JSON.parse(output) as Array<{
+    ruleId: string; message: string; line: number; column: number; sources?: string[];
+  }>;
+  assert.equal(findings.length, 17);
+  for (const name of ["sort", "copied", "bracket", "copiedBracket", "parenthesized",
+    "copiedParenthesized", "later", "nested", "spread", "nestedCall", "attribute", "scalar", "multiple", "comparator", "copiedComparator"]) {
+    assert.equal(findings.filter((finding) => finding.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});
