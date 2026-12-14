@@ -241,3 +241,9 @@ remain outside this extension.
 Inline JSX preserved by literal-array `sort()` and `toSorted()` results is inspected at local client boundaries, including static bracket access, parenthesized forms, nested values, and spreads. Comparator return values are not array elements; function-valued elements are not invoked. Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension.
 
 See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the specification](docs/specs/array-sort-jsx-taint.md).
+
+## Literal-array flat JSX boundary inspection
+
+- Local client boundaries inspect inline JSX carried by literal-array `flat()` results, including nested containers, spreads, static bracket access, and parenthesized forms.
+- Nested JSX stays visible at zero, finite, and infinite flattening depths. Depth and extra arguments are not result elements; function-valued elements are not invoked. Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension.
+- See [milestone](docs/milestones/2026-12-14-array-flat-jsx-taint.md) and [spec](docs/specs/array-flat-jsx-taint.md).
