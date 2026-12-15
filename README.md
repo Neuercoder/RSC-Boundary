@@ -247,3 +247,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect inline JSX carried by literal-array `flat()` results, including nested containers, spreads, static bracket access, and parenthesized forms.
 - Nested JSX stays visible at zero, finite, and infinite flattening depths. Depth and extra arguments are not result elements; function-valued elements are not invoked. Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension.
 - See [milestone](docs/milestones/2026-12-14-array-flat-jsx-taint.md) and [spec](docs/specs/array-flat-jsx-taint.md).
+
+## Literal-array slice JSX boundary inspection
+
+- Local client boundaries inspect inline JSX carried by literal-array `slice()` results, including nested containers, spreads, static bracket access, and parenthesized forms.
+- Inspection conservatively includes every receiver element without evaluating start/end indices, even for an empty selected range. Arguments are not result elements; function-valued elements are not invoked. Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension.
+- See [milestone](docs/milestones/2026-12-15-array-slice-jsx-taint.md) and [spec](docs/specs/array-slice-jsx-taint.md).
