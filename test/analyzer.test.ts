@@ -982,3 +982,22 @@ test("inspects literal-array slice JSX values without treating index arguments a
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("inspects literal-array at JSX values without treating index arguments as elements", () => {
+  const result = analyze(path.join(FIXTURES, "array-at-jsx-taint"));
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  const props = ["at", "positive", "zero", "negative", "conservative", "bracket", "parenthesized",
+    "later", "nested", "spread", "nestedCall", "attribute", "scalar", "multiple"];
+  assert.equal(boundary.length, props.length + 2);
+  for (const prop of props) {
+    const findings = boundary.filter((item) => item.message.includes(`prop "${prop}"`));
+    assert.equal(findings.length, 1, `expected one at JSX finding for ${prop}`);
+  }
+  assert.ok(boundary.some((finding) => /spread into/.test(finding.message)));
+  assert.ok(boundary.some((finding) => /rendered inside/.test(finding.message)));
+  for (const finding of boundary) {
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});
