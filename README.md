@@ -253,3 +253,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect inline JSX carried by literal-array `slice()` results, including nested containers, spreads, static bracket access, and parenthesized forms.
 - Inspection conservatively includes every receiver element without evaluating start/end indices, even for an empty selected range. Arguments are not result elements; function-valued elements are not invoked. Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension.
 - See [milestone](docs/milestones/2026-12-15-array-slice-jsx-taint.md) and [spec](docs/specs/array-slice-jsx-taint.md).
+
+## Literal-array at JSX boundary inspection
+
+- Local client boundaries inspect inline JSX carried by literal-array `at()` results, including nested containers, spreads, static bracket access, and parenthesized forms.
+- Inspection conservatively includes every receiver element without evaluating indices, even for out-of-bounds selections. Arguments are not result elements; function-valued elements are not invoked. Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension.
+- See [milestone](docs/milestones/2026-12-16-array-at-jsx-taint.md) and [spec](docs/specs/array-at-jsx-taint.md).

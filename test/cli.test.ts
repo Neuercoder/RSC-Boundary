@@ -660,3 +660,30 @@ test("built CLI reports literal-array slice JSX boundary values", () => {
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("built CLI reports literal-array at JSX boundary values", () => {
+  const fixture = path.join(FIXTURES, "array-at-jsx-taint");
+  let output = "";
+  try {
+    execFileSync(process.execPath, [CLI, "scan", fixture, "--json"], { encoding: "utf8" });
+    assert.fail("expected at JSX fixture to exit with violations");
+  } catch (error) {
+    const failure = error as { status?: number; stdout?: string };
+    assert.equal(failure.status, 1);
+    output = failure.stdout ?? "";
+  }
+  const findings = JSON.parse(output) as Array<{
+    ruleId: string; message: string; line: number; column: number; sources?: string[];
+  }>;
+  assert.equal(findings.length, 16);
+  for (const name of ["at", "positive", "zero", "negative", "conservative", "bracket", "parenthesized",
+    "later", "nested", "spread", "nestedCall", "attribute", "scalar", "multiple"]) {
+    assert.equal(findings.filter((finding) => finding.message.includes(`prop "${name}"`)).length, 1, name);
+  }
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});
