@@ -265,3 +265,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect inline JSX carried by literal-array `find()` and `findLast()` results, including nested containers, spreads, static bracket access, and parenthesized forms.
 - Inspection conservatively includes every receiver element without evaluating predicates, even if no element would match. Predicate results and other arguments are not result elements; function-valued elements are not invoked. Identifier/custom/chained receivers, dynamic method names, and index-returning methods remain outside this syntax-level extension.
 - See [milestone](docs/milestones/2026-12-17-array-find-jsx-taint.md) and [spec](docs/specs/array-find-jsx-taint.md).
+
+## Literal-array with JSX boundary inspection
+
+- Local client boundaries inspect inline JSX carried by literal-array `with()` results, including retained receiver elements and the second positional replacement argument, static bracket access, parenthesized forms, and nested values.
+- Inspection is conservative: indices and runtime exceptions are not evaluated, so overwritten receiver elements and out-of-bounds calls can still produce findings. Index/extra arguments are not inspected as JSX result values, and function-valued elements/replacements are not invoked. A spread in either of the first two argument positions prevents positional replacement inspection; receiver inspection still applies. Existing scalar taint propagation is unchanged.
+- Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension. See [milestone](docs/milestones/2026-12-18-array-with-jsx-taint.md) and [spec](docs/specs/array-with-jsx-taint.md).

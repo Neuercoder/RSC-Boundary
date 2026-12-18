@@ -2015,7 +2015,7 @@ class FileWalker {
         if (
           (method === "concat" || method === "reverse" || method === "toReversed" ||
             method === "sort" || method === "toSorted" || method === "flat" || method === "slice" ||
-            method === "at" || method === "find" || method === "findLast") &&
+            method === "at" || method === "find" || method === "findLast" || method === "with") &&
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
         ) {
           let receiver: ts.Expression = callee.expression;
@@ -2023,7 +2023,13 @@ class FileWalker {
             receiver = receiver.expression;
           }
           if (ts.isArrayLiteralExpression(receiver)) {
-            const inputs = method === "concat" ? [receiver, ...node.arguments] : [receiver];
+            const inputs: ts.Expression[] = method === "concat" ? [receiver, ...node.arguments] : [receiver];
+            // with(index, value) preserves receiver values and inserts its second
+            // argument. A spread before/in that slot makes its position unknown.
+            if (method === "with" && node.arguments.length >= 2 &&
+                !ts.isSpreadElement(node.arguments[0]) && !ts.isSpreadElement(node.arguments[1])) {
+              inputs.push(node.arguments[1]);
+            }
             for (const input of inputs) {
               const value = ts.isSpreadElement(input) ? input.expression : input;
               const reasons = this.jsxBoundaryReasons(value, depth + 1);
