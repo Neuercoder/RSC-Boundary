@@ -2015,7 +2015,8 @@ class FileWalker {
         if (
           (method === "concat" || method === "reverse" || method === "toReversed" ||
             method === "sort" || method === "toSorted" || method === "flat" || method === "slice" ||
-            method === "at" || method === "find" || method === "findLast" || method === "with") &&
+            method === "at" || method === "find" || method === "findLast" || method === "with" ||
+            method === "fill") &&
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
         ) {
           let receiver: ts.Expression = callee.expression;
@@ -2029,6 +2030,12 @@ class FileWalker {
             if (method === "with" && node.arguments.length >= 2 &&
                 !ts.isSpreadElement(node.arguments[0]) && !ts.isSpreadElement(node.arguments[1])) {
               inputs.push(node.arguments[1]);
+            }
+            // fill(value, start?, end?) carries its first positional argument.
+            // Later spreads do not change that slot; a leading spread does.
+            if (method === "fill" && node.arguments.length > 0 &&
+                !ts.isSpreadElement(node.arguments[0])) {
+              inputs.push(node.arguments[0]);
             }
             for (const input of inputs) {
               const value = ts.isSpreadElement(input) ? input.expression : input;
