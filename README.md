@@ -193,6 +193,11 @@ Earlier milestone: [computed object-key taint](docs/milestones/2026-11-08-comput
 
 Earlier milestone: [destructuring-assignment taint](docs/milestones/2026-11-04-destructuring-assignment-taint.md) ([specification](docs/specs/destructuring-assignment-taint.md)).
 
+Also implemented: [recursive binding-pattern taint](docs/milestones/2026-11-06-binding-pattern-taint.md) ([specification](docs/specs/binding-pattern-taint.md)).
+
+Nested declaration and parameter defaults and sensitive-member reads now propagate
+to leaf destinations, including object/array patterns and rest bindings.
+
 ## Array.from JSX mapper milestone
 
 The [Array.from milestone](docs/milestones/2026-12-08-array-from-jsx-taint.md)
