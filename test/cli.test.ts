@@ -745,3 +745,32 @@ for (const fixture of ["array-with-jsx-taint"]) {
     }
   });
 }
+
+for (const fixture of ["array-fill-jsx-taint"]) {
+  test(`built CLI reports ${fixture} boundary values`, () => {
+    let output = "";
+    try {
+      execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, fixture), "--json"], { encoding: "utf8" });
+      assert.fail("expected fill JSX fixture to exit with violations");
+    } catch (error) {
+      const failure = error as { status?: number; stdout?: string };
+      assert.equal(failure.status, 1);
+      output = failure.stdout ?? "";
+    }
+    const findings = JSON.parse(output) as Array<{
+      ruleId: string; message: string; line: number; column: number; sources?: string[];
+    }>;
+    const props = ["receiver", "replacement", "conservative", "empty", "bracket", "parenthesized",
+      "nested", "spread", "nestedCall", "attribute", "scalar", "multiple", "negativeRange", "spreadReceiver", "laterSpread", "missingValue", "emptyRange", "holes"];
+    assert.equal(findings.length, props.length + 2);
+    for (const prop of props) {
+      assert.equal(findings.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+    }
+    for (const finding of findings) {
+      assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+      assert.ok(finding.line > 0 && finding.column > 0);
+      assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+      assert.ok((finding.sources?.length ?? 0) <= 3);
+    }
+  });
+}
