@@ -277,3 +277,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect inline JSX carried by literal-array `fill()` results, including receiver elements and the first positional fill value, static bracket access, parenthesized forms, and nested values.
 - Inspection is conservative: lengths and overwrite ranges are not evaluated, so overwritten receiver elements, empty receivers, and empty ranges can still produce findings. Range/extra arguments are not inspected as JSX result values, and function-valued elements/fill values are not invoked. A leading spread prevents positional fill-value inspection; receiver inspection still applies. Later spreads do not affect the first argument. Existing scalar taint propagation is unchanged.
 - Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension; mutation of stored arrays is not tracked. See [milestone](docs/milestones/2026-12-19-array-fill-jsx-taint.md) and [spec](docs/specs/array-fill-jsx-taint.md).
+
+## Literal-array copyWithin JSX boundary inspection
+
+- Local client boundaries inspect inline JSX carried by literal-array `copyWithin()` results, including nested containers, receiver spreads, static bracket access, and parenthesized forms.
+- Inspection conservatively includes every receiver element without evaluating copied ranges or overwritten values, including calls with missing/spread arguments or empty/negative ranges. Target/start/end and extra arguments are not inspected as JSX result values; stored functions are not invoked. Existing scalar taint propagation is unchanged.
+- Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension; mutation of stored arrays is not tracked. See [milestone](docs/milestones/2026-12-20-array-copy-within-jsx-taint.md) and [spec](docs/specs/array-copy-within-jsx-taint.md).

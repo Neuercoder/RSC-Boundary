@@ -1061,3 +1061,21 @@ for (const fixture of ["array-fill-jsx-taint"]) {
     }
   });
 }
+
+test("inspects literal-array copyWithin receivers without treating indices as returned JSX", () => {
+  const result = analyze(path.join(FIXTURES, "array-copy-within-jsx-taint"));
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  const props = ["receiver", "bracket", "parenthesized", "nested", "spread", "nestedCall", "attribute",
+    "conservative", "emptyRange", "negativeRange", "holes", "noArguments", "spreadArguments", "multiple", "scalar"];
+  assert.equal(boundary.length, props.length + 2);
+  for (const prop of props) {
+    assert.equal(boundary.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+  }
+  assert.ok(boundary.some((finding) => /spread into/.test(finding.message)));
+  assert.ok(boundary.some((finding) => /rendered inside/.test(finding.message)));
+  for (const finding of boundary) {
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});
