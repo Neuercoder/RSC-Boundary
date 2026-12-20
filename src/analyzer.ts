@@ -2016,7 +2016,7 @@ class FileWalker {
           (method === "concat" || method === "reverse" || method === "toReversed" ||
             method === "sort" || method === "toSorted" || method === "flat" || method === "slice" ||
             method === "at" || method === "find" || method === "findLast" || method === "with" ||
-            method === "fill") &&
+            method === "fill" || method === "copyWithin") &&
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
         ) {
           let receiver: ts.Expression = callee.expression;
