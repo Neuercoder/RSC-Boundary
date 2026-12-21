@@ -283,3 +283,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect inline JSX carried by literal-array `copyWithin()` results, including nested containers, receiver spreads, static bracket access, and parenthesized forms.
 - Inspection conservatively includes every receiver element without evaluating copied ranges or overwritten values, including calls with missing/spread arguments or empty/negative ranges. Target/start/end and extra arguments are not inspected as JSX result values; stored functions are not invoked. Existing scalar taint propagation is unchanged.
 - Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension; mutation of stored arrays is not tracked. See [milestone](docs/milestones/2026-12-20-array-copy-within-jsx-taint.md) and [spec](docs/specs/array-copy-within-jsx-taint.md).
+
+## Literal-array toSpliced JSX boundary inspection
+
+- Local client boundaries inspect inline JSX carried by literal-array `toSpliced()` results, including receiver values, positional insertions, spread insertions, nested containers, static bracket access, and parenthesized forms.
+- Inspection conservatively includes all receiver values without evaluating deleted ranges or indices. Start/deleteCount arguments are not inspected as JSX result values. A spread in either of the first two positions prevents insertion inspection; receiver inspection still applies. Function-valued elements and insertions are not invoked; existing scalar taint is unchanged.
+- Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension. See [milestone](docs/milestones/2026-12-21-array-to-spliced-jsx-taint.md) and [spec](docs/specs/array-to-spliced-jsx-taint.md).
