@@ -2016,7 +2016,7 @@ class FileWalker {
           (method === "concat" || method === "reverse" || method === "toReversed" ||
             method === "sort" || method === "toSorted" || method === "flat" || method === "slice" ||
             method === "at" || method === "find" || method === "findLast" || method === "with" ||
-            method === "fill" || method === "copyWithin") &&
+            method === "fill" || method === "copyWithin" || method === "toSpliced") &&
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
         ) {
           let receiver: ts.Expression = callee.expression;
@@ -2036,6 +2036,12 @@ class FileWalker {
             if (method === "fill" && node.arguments.length > 0 &&
                 !ts.isSpreadElement(node.arguments[0])) {
               inputs.push(node.arguments[0]);
+            }
+            // toSpliced(start, deleteCount, ...items) retains receiver values
+            // conservatively and carries insertions after two known positions.
+            if (method === "toSpliced" && node.arguments.length >= 2 &&
+                !ts.isSpreadElement(node.arguments[0]) && !ts.isSpreadElement(node.arguments[1])) {
+              inputs.push(...node.arguments.slice(2));
             }
             for (const input of inputs) {
               const value = ts.isSpreadElement(input) ? input.expression : input;
