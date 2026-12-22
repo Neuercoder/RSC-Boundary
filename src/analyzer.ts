@@ -2052,6 +2052,31 @@ class FileWalker {
             }
           }
         }
+        // Reducers can return explicit JSX or their initial value, but do not
+        // necessarily preserve the receiver's elements in their output.
+        if ((method === "reduce" || method === "reduceRight") &&
+            (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+          let receiver: ts.Expression = callee.expression;
+          while (ts.isParenthesizedExpression(receiver)) {
+            receiver = receiver.expression;
+          }
+          if (ts.isArrayLiteralExpression(receiver)) {
+            if (node.arguments.length >= 2 && !ts.isSpreadElement(node.arguments[0]) &&
+                !ts.isSpreadElement(node.arguments[1])) {
+              const reasons = this.jsxBoundaryReasons(node.arguments[1], depth + 1);
+              if (reasons.length > 0) {
+                return reasons.slice(0, 3);
+              }
+            }
+            let reducer = node.arguments[0];
+            while (reducer && ts.isParenthesizedExpression(reducer)) {
+              reducer = reducer.expression;
+            }
+            if (reducer && (ts.isArrowFunction(reducer) || ts.isFunctionExpression(reducer))) {
+              callback = reducer;
+            }
+          }
+        }
         // Array.of carries its arguments as values, not invoked callbacks.
         if (arrayConstructor && method === "of") {
           for (const argument of node.arguments) {

@@ -1097,3 +1097,22 @@ test("inspects literal-array toSpliced receivers and insertions without treating
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+
+test("inspects literal-array reducer returns and initial JSX without treating receiver elements as output", () => {
+  const result = analyze(path.join(FIXTURES, "array-reduce-jsx-taint"));
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  const props = ["concise", "withoutInitial", "withoutInitialRight", "callbackSpreadInitial", "right", "block", "expression", "branch", "bracket", "bracketRight", "parenthesized",
+    "initial", "initialRight", "initialLaterSpread", "nested", "nestedCall", "attribute", "multiple", "scalar"];
+  assert.equal(boundary.length, props.length + 2);
+  for (const prop of props) {
+    assert.equal(boundary.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+  }
+  assert.ok(boundary.some((finding) => /spread into/.test(finding.message)));
+  assert.ok(boundary.some((finding) => /rendered inside/.test(finding.message)));
+  for (const finding of boundary) {
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});
