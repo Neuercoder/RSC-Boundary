@@ -47,6 +47,7 @@ export default function Page() {
       identifier={stored.reduce(() => <span>{value}</span>, "public")}
       custom={other.reduce(() => <span>{value}</span>, "public")}
       dynamic={[1][method](() => <span>{value}</span>, "public")}
+      templateMethod={[1][`reduce`](() => <span>{value}</span>, "public")}
       computed={[1]["re" + "duce"](() => <span>{value}</span>, "public")}
       chained={[1].reverse().reduce(() => <span>{value}</span>, "public")}
     />

@@ -8,7 +8,7 @@ local client-component boundary.
 
 ## Supported syntax and behavior
 
-- Recognize dot and static-string bracket calls on literal arrays, including
+- Recognize dot and quoted-string bracket calls on literal arrays, including
   parenthesized receivers, callees, and callbacks.
 - Inspect synchronous inline arrow/function-expression callback returns with the
   existing JSX return walker. Support concise bodies and explicit return
@@ -30,7 +30,7 @@ This is syntax inspection, not reducer execution. Initial values and all explici
 callback returns are inspected conservatively, even if they cannot be the final
 result at runtime. No accumulator/element parameter binding, iteration count,
 array emptiness, callback reachability, or runtime overrides are evaluated.
-Identifier, custom, and chained receivers; stored callbacks; dynamic/concatenated
+Identifier, custom, and chained receivers; stored callbacks; template-literal/dynamic/concatenated
 method names; and initial values hidden in spread arguments are unsupported.
 Extra arguments after the initial value are not returned values.
 
