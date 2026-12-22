@@ -289,3 +289,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect inline JSX carried by literal-array `toSpliced()` results, including receiver values, positional insertions, spread insertions, nested containers, static bracket access, and parenthesized forms.
 - Inspection conservatively includes all receiver values without evaluating deleted ranges or indices. Start/deleteCount arguments are not inspected as JSX result values. A spread in either of the first two positions prevents insertion inspection; receiver inspection still applies. Function-valued elements and insertions are not invoked; existing scalar taint is unchanged.
 - Identifier/custom/chained receivers and dynamic method names remain outside this syntax-level extension. See [milestone](docs/milestones/2026-12-21-array-to-spliced-jsx-taint.md) and [spec](docs/specs/array-to-spliced-jsx-taint.md).
+
+## Literal-array reducer JSX boundary inspection
+
+- Local client boundaries inspect explicit JSX returned by synchronous inline `reduce`/`reduceRight` callbacks and carried by known positional initial values, including nested containers, static-string bracket access, and parenthesized forms.
+- Inspection conservatively considers initial values and every explicit callback return without executing the reducer. Receiver elements are not assumed to be returned; stored/nested/returned functions are not invoked. Existing scalar taint propagation is unchanged.
+- Accumulator/element parameter binding, identifier/custom/chained receivers, stored callbacks, async/generator returns, dynamic method names, and spread-hidden initial values are outside this syntax-level extension. See [milestone](docs/milestones/2026-12-22-array-reduce-jsx-taint.md) and [spec](docs/specs/array-reduce-jsx-taint.md).
