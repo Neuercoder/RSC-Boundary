@@ -295,3 +295,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect explicit JSX returned by synchronous inline `reduce`/`reduceRight` callbacks and carried by known positional initial values, including nested containers, quoted-string bracket access, and parenthesized forms.
 - Inspection conservatively considers initial values and every explicit callback return without executing the reducer. Receiver elements are not assumed to be returned; stored/nested/returned functions are not invoked. Existing scalar taint propagation is unchanged.
 - Accumulator/element parameter binding, identifier/custom/chained receivers, stored callbacks, async/generator returns, template-literal/dynamic method names, and spread-hidden initial values are outside this syntax-level extension. See [milestone](docs/milestones/2026-12-22-array-reduce-jsx-taint.md) and [spec](docs/specs/array-reduce-jsx-taint.md).
+
+## Literal-array filter JSX boundary inspection
+
+- Local client boundaries inspect JSX carried by literal-array `filter()` receivers, including nested containers, static quoted-string bracket access, and parenthesized forms.
+- Inspection conservatively includes every receiver element without executing predicates, even an always-false predicate. Predicate returns, `thisArg`, and extra arguments are not treated as returned JSX; function-valued elements are not invoked. Existing scalar taint is unchanged.
+- Predicate parameter binding, identifier/custom/chained receivers, and dynamic/template-literal method names remain outside this syntax-level extension. See [milestone](docs/milestones/2026-12-23-array-filter-jsx-taint.md) and [spec](docs/specs/array-filter-jsx-taint.md).

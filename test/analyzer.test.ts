@@ -1116,3 +1116,21 @@ test("inspects literal-array reducer returns and initial JSX without treating re
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("inspects literal-array filter receivers without treating predicates as returned JSX", () => {
+  const result = analyze(path.join(FIXTURES, "array-filter-jsx-taint"));
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  const props = ["receiver", "bracket", "parenthesized", "nested", "spread", "nestedCall", "attribute", "conservative", "holes", "multiple", "scalar"];
+  assert.equal(result.findings.length, props.length + 2);
+  assert.equal(boundary.length, result.findings.length);
+  for (const prop of props) {
+    assert.equal(boundary.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+  }
+  assert.equal(boundary.filter((finding) => /spread into/.test(finding.message)).length, 1);
+  assert.equal(boundary.filter((finding) => /rendered inside/.test(finding.message)).length, 1);
+  for (const finding of boundary) {
+    assert.ok(finding.sources.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources.length <= 3);
+  }
+});
