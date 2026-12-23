@@ -21,7 +21,7 @@ local client component.
 ## Limits
 
 This is syntax inspection, not filter execution or predicate parameter binding.
-Identifier/custom/chained receivers and dynamic/template-literal/computed method
+Identifier/custom/chained receivers and dynamic/template-literal/concatenated method
 names remain unsupported. Runtime overrides, mutation tracking, predicate side
 effects, and type-aware collection analysis are outside this milestone.
 
