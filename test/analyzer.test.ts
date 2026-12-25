@@ -1170,3 +1170,22 @@ test("inspects literal-array shift receivers without treating ignored arguments 
     assert.ok(finding.sources.length <= 3);
   }
 });
+
+test("inspects literal-array splice receivers without treating ignored arguments as returned JSX", () => {
+  const result = analyze(path.join(FIXTURES, "array-splice-jsx-taint"));
+  const boundary = byRule(result.findings, RULES.CLIENT_BOUNDARY_PROP);
+  const props = ["receiver", "bracket", "parenthesized", "nested", "spread", "nestedCall", "attribute", "conservative", "holes", "multiple", "scalar", "noArguments", "zeroDelete", "spreadArguments", "bounded"];
+  assert.equal(result.findings.length, props.length + 2);
+  assert.equal(boundary.length, result.findings.length);
+  for (const prop of props) {
+    assert.equal(boundary.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+  }
+  assert.equal(boundary.filter((finding) => /spread into/.test(finding.message)).length, 1);
+  assert.equal(boundary.filter((finding) => /rendered inside/.test(finding.message)).length, 1);
+  assert.equal(boundary.find((item) => item.message.includes('prop "bounded"'))?.sources.length, 3);
+  for (const finding of boundary) {
+    assert.ok(finding.sources.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources.length <= 3);
+  }
+});
