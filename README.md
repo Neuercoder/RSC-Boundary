@@ -307,3 +307,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect JSX carried by literal-array `pop()` and `shift()` results, including nested containers, static quoted-string bracket access, and parenthesized forms.
 - Inspection conservatively includes every receiver element, even a non-selected one, without modeling endpoint selection or mutation. Ignored arguments are not treated as returned JSX, function-valued elements are not invoked, and existing scalar taint is unchanged.
 - Identifier/custom/chained receivers and dynamic/template-literal method names remain outside this syntax-level extension. See [milestone](docs/milestones/2026-12-24-array-pop-shift-jsx-taint.md) and [spec](docs/specs/array-pop-shift-jsx-taint.md).
+
+## Literal-array iterator JSX boundary inspection
+
+- Local client boundaries inspect JSX carried by literal-array `values()` and `entries()` iterators, including nested containers, static quoted-string bracket access, and parenthesized forms.
+- Receiver values are inspected without executing iteration. Ignored call arguments and index-only `keys()` results are not treated as yielded JSX; function-valued elements are not invoked. Existing scalar taint is unchanged.
+- Identifier/custom/chained receivers and dynamic/template-literal method names remain outside this syntax-level extension. See [milestone](docs/milestones/2026-12-26-array-iterator-jsx-taint.md) and [spec](docs/specs/array-iterator-jsx-taint.md).

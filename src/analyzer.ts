@@ -2011,12 +2011,14 @@ class FileWalker {
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
         // Only literal array receivers establish these value-preserving semantics.
-        // For slice/at/find/findLast/filter/pop/shift/splice, inspect every element without evaluating selection.
+        // Selection methods conservatively inspect every element; values/entries
+        // iterators also carry receiver values, unlike index-only keys().
         if (
           (method === "concat" || method === "reverse" || method === "toReversed" ||
             method === "sort" || method === "toSorted" || method === "flat" || method === "slice" ||
             method === "at" || method === "find" || method === "findLast" || method === "filter" ||
-            method === "pop" || method === "shift" || method === "splice" || method === "with" ||
+            method === "pop" || method === "shift" || method === "splice" ||
+            method === "values" || method === "entries" || method === "with" ||
             method === "fill" || method === "copyWithin" || method === "toSpliced") &&
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))
         ) {
