@@ -2010,6 +2010,25 @@ class FileWalker {
         const arrayConstructor =
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
+        // Object values/entries carry inline property values, unlike keys().
+        // Do not treat ignored arguments or a spread argument as the input.
+        if ((method === "values" || method === "entries") &&
+            (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+          let receiver: ts.Expression = callee.expression;
+          while (ts.isParenthesizedExpression(receiver)) {
+            receiver = receiver.expression;
+          }
+          if (ts.isIdentifier(receiver) && receiver.text === "Object" &&
+              node.arguments.length > 0 && !ts.isSpreadElement(node.arguments[0])) {
+            let input: ts.Expression = node.arguments[0];
+            while (ts.isParenthesizedExpression(input)) {
+              input = input.expression;
+            }
+            if (ts.isObjectLiteralExpression(input)) {
+              return this.jsxBoundaryReasons(input, depth + 1);
+            }
+          }
+        }
         // Only literal array receivers establish these value-preserving semantics.
         // Selection methods conservatively inspect every element; values/entries
         // iterators also carry receiver values, unlike index-only keys().

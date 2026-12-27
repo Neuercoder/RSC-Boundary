@@ -313,3 +313,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect JSX carried by literal-array `values()` and `entries()` iterators, including nested containers, static quoted-string bracket access, and parenthesized forms.
 - Receiver values are inspected without executing iteration. Ignored call arguments and index-only `keys()` results are not treated as yielded JSX; function-valued elements are not invoked. Existing scalar taint is unchanged.
 - Identifier/custom/chained receivers and dynamic/template-literal method names remain outside this syntax-level extension. See [milestone](docs/milestones/2026-12-26-array-iterator-jsx-taint.md) and [spec](docs/specs/array-iterator-jsx-taint.md).
+
+## Literal-object values/entries JSX boundary inspection
+
+- Local client boundaries inspect JSX carried by inline `Object.values({...})` and `Object.entries({...})` calls, including nested containers, spreads, static quoted-string bracket access, and parenthesized forms.
+- Only the literal-object first argument is inspected. Extra arguments, spread call arguments, and `Object.keys()` are not treated as returned JSX; function-valued JSX properties are not invoked. Existing scalar object taint is unchanged.
+- Identifier/array/custom inputs, dynamic method names, builtin shadowing, and exact object enumeration are outside this syntax-level extension. See [milestone](docs/milestones/2026-12-27-object-values-jsx-taint.md) and [spec](docs/specs/object-values-jsx-taint.md).

@@ -1211,3 +1211,22 @@ test("inspects literal-array values/entries iterator JSX without inspecting keys
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("inspects literal-object values/entries JSX without keys or ignored arguments", () => {
+  const findings = analyze(path.join(FIXTURES, "object-values-jsx-taint")).findings;
+  const props = ["literal", "bracket", "parenthesized", "nested", "spread", "nestedCall", "attribute", "multiple", "ignoredArgument"];
+  assert.equal(findings.length, props.length * 2 + 4);
+  for (const method of ["values", "entries"]) {
+    for (const prop of props) {
+      assert.equal(findings.filter((item) => item.message.includes(`prop "${method}_${prop}"`)).length, 1, `${method}_${prop}`);
+    }
+  }
+  assert.equal(findings.filter((item) => /spread into/.test(item.message)).length, 2);
+  assert.equal(findings.filter((item) => /rendered inside/.test(item.message)).length, 2);
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});

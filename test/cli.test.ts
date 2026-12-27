@@ -992,3 +992,33 @@ test("built CLI reports literal-array iterator JSX boundary values", () => {
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("built CLI reports literal-object values/entries JSX boundary values", () => {
+  let output = "";
+  try {
+    execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "object-values-jsx-taint"), "--json"], { encoding: "utf8" });
+    assert.fail("expected object values JSX fixture to exit with violations");
+  } catch (error) {
+    const failure = error as { status?: number; stdout?: string };
+    assert.equal(failure.status, 1);
+    output = failure.stdout ?? "";
+  }
+  const findings = JSON.parse(output) as Array<{
+    ruleId: string; message: string; line: number; column: number; sources?: string[];
+  }>;
+  const props = ["literal", "bracket", "parenthesized", "nested", "spread", "nestedCall", "attribute", "multiple", "ignoredArgument"];
+  assert.equal(findings.length, props.length * 2 + 4);
+  for (const method of ["values", "entries"]) {
+    for (const prop of props) {
+      assert.equal(findings.filter((item) => item.message.includes(`prop "${method}_${prop}"`)).length, 1, `${method}_${prop}`);
+    }
+  }
+  assert.equal(findings.filter((item) => /spread into/.test(item.message)).length, 2);
+  assert.equal(findings.filter((item) => /rendered inside/.test(item.message)).length, 2);
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});
