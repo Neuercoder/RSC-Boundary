@@ -1230,3 +1230,20 @@ test("inspects literal-object values/entries JSX without keys or ignored argumen
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("inspects literal Object.fromEntries tuple values without keys or ignored elements", () => {
+  const findings = analyze(path.join(FIXTURES, "object-from-entries-jsx-taint")).findings;
+  const props = ["literal", "bracket", "parenthesized", "nested", "nestedCall", "attribute", "multiple", "ignoredArgument"];
+  assert.equal(findings.length, props.length + 2);
+  for (const prop of props) {
+    assert.equal(findings.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+  }
+  assert.equal(findings.filter((item) => /spread into/.test(item.message)).length, 1);
+  assert.equal(findings.filter((item) => /rendered inside/.test(item.message)).length, 1);
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});

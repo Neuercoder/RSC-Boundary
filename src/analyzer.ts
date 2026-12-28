@@ -2010,9 +2010,9 @@ class FileWalker {
         const arrayConstructor =
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
-        // Object values/entries carry inline property values, unlike keys().
+        // Object enumeration/construction carries inline values, unlike keys().
         // Do not treat ignored arguments or a spread argument as the input.
-        if ((method === "values" || method === "entries") &&
+        if ((method === "values" || method === "entries" || method === "fromEntries") &&
             (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
           let receiver: ts.Expression = callee.expression;
           while (ts.isParenthesizedExpression(receiver)) {
@@ -2024,7 +2024,29 @@ class FileWalker {
             while (ts.isParenthesizedExpression(input)) {
               input = input.expression;
             }
-            if (ts.isObjectLiteralExpression(input)) {
+            if (method === "fromEntries" && ts.isArrayLiteralExpression(input)) {
+              // Only an explicit tuple's second element becomes a property value.
+              // Keys, extra tuple elements and spreads are not returned values.
+              for (const element of input.elements) {
+                let entry: ts.Expression = element;
+                while (ts.isParenthesizedExpression(entry)) {
+                  entry = entry.expression;
+                }
+                if (!ts.isArrayLiteralExpression(entry) ||
+                    entry.elements.length < 2 || ts.isSpreadElement(entry.elements[0]) ||
+                    ts.isOmittedExpression(entry.elements[0])) {
+                  continue;
+                }
+                const value = entry.elements[1];
+                if (ts.isSpreadElement(value) || ts.isOmittedExpression(value)) {
+                  continue;
+                }
+                const reasons = this.jsxBoundaryReasons(value, depth + 1);
+                if (reasons.length > 0) {
+                  return reasons.slice(0, 3);
+                }
+              }
+            } else if (method !== "fromEntries" && ts.isObjectLiteralExpression(input)) {
               return this.jsxBoundaryReasons(input, depth + 1);
             }
           }

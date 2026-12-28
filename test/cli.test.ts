@@ -1022,3 +1022,19 @@ test("built CLI reports literal-object values/entries JSX boundary values", () =
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("built CLI reports literal Object.fromEntries JSX values", () => {
+  let output = "";
+  assert.throws(() => {
+    execFileSync(process.execPath, [CLI, "scan", path.join(FIXTURES, "object-from-entries-jsx-taint"), "--json"], { encoding: "utf8" });
+  }, (error: unknown) => {
+    const result = error as { status: number; stdout: string };
+    assert.equal(result.status, 1);
+    output = result.stdout;
+    return true;
+  });
+  const findings = JSON.parse(output) as Array<{ ruleId: string; message: string; sources?: string[] }>;
+  assert.equal(findings.length, 10);
+  assert.ok(findings.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+  assert.ok(findings.every((finding) => finding.sources?.some((source) => /PRIVATE_VALUE/.test(source))));
+});
