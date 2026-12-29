@@ -319,3 +319,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect JSX carried by inline `Object.values({...})` and `Object.entries({...})` calls, including nested containers, spreads, static quoted-string bracket access, and parenthesized forms.
 - Only the literal-object first argument is inspected. Extra arguments, spread call arguments, and `Object.keys()` are not treated as returned JSX; function-valued JSX properties are not invoked. Existing scalar object taint is unchanged.
 - Identifier/array/custom inputs, dynamic method names, builtin shadowing, and exact object enumeration are outside this syntax-level extension. See [milestone](docs/milestones/2026-12-27-object-values-jsx-taint.md) and [spec](docs/specs/object-values-jsx-taint.md).
+
+## Literal Object.assign JSX boundary inspection
+
+- Local client boundaries inspect JSX carried by inline literal-object targets and sources of `Object.assign`, including nested containers, literal property spreads, static quoted-string bracket access and parenthesized forms.
+- A literal-object target is required. Explicit object sources are inspected in order, including after skipped spread call arguments; stored objects, array/non-object inputs and call spreads are not expanded. Function-valued properties and methods are not invoked. Existing scalar taint is unchanged.
+- This is conservative syntax-level inspection: overwritten values may still report, and mutation, getters, property enumerability, builtin shadowing and exact runtime construction are not modeled. See [milestone](docs/milestones/2026-12-29-object-assign-jsx-taint.md) and [spec](docs/specs/object-assign-jsx-taint.md).

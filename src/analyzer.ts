@@ -2012,7 +2012,7 @@ class FileWalker {
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
         // Object enumeration/construction carries inline values, unlike keys().
         // Do not treat ignored arguments or a spread argument as the input.
-        if ((method === "values" || method === "entries" || method === "fromEntries") &&
+        if ((method === "values" || method === "entries" || method === "fromEntries" || method === "assign") &&
             (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
           let receiver: ts.Expression = callee.expression;
           while (ts.isParenthesizedExpression(receiver)) {
@@ -2024,7 +2024,24 @@ class FileWalker {
             while (ts.isParenthesizedExpression(input)) {
               input = input.expression;
             }
-            if (method === "fromEntries" && ts.isArrayLiteralExpression(input)) {
+            if (method === "assign" && ts.isObjectLiteralExpression(input)) {
+              // assign returns the target with each source's enumerable values.
+              // Inspect explicit literal objects only; do not expand call spreads
+              // or model overwrites, mutation, getters or runtime object identity.
+              for (const argument of node.arguments) {
+                let object: ts.Expression = argument;
+                while (ts.isParenthesizedExpression(object)) {
+                  object = object.expression;
+                }
+                if (!ts.isObjectLiteralExpression(object)) {
+                  continue;
+                }
+                const reasons = this.jsxBoundaryReasons(object, depth + 1);
+                if (reasons.length > 0) {
+                  return reasons.slice(0, 3);
+                }
+              }
+            } else if (method === "fromEntries" && ts.isArrayLiteralExpression(input)) {
               // Only an explicit tuple's second element becomes a property value.
               // Keys, extra tuple elements and spreads are not returned values.
               for (const element of input.elements) {
