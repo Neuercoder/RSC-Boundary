@@ -325,3 +325,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect JSX carried by inline literal-object targets and sources of `Object.assign`, including nested containers, literal property spreads, static quoted-string bracket access and parenthesized forms.
 - A literal-object target is required. Explicit object sources are inspected in order, including after skipped spread call arguments; stored objects, array/non-object inputs and call spreads are not expanded. Function-valued properties and methods are not invoked. Existing scalar taint is unchanged.
 - This is conservative syntax-level inspection: overwritten values may still report, and mutation, getters, property enumerability, builtin shadowing and exact runtime construction are not modeled. See [milestone](docs/milestones/2026-12-29-object-assign-jsx-taint.md) and [spec](docs/specs/object-assign-jsx-taint.md).
+
+## Literal Object integrity wrapper JSX boundary inspection
+
+- Local client boundaries inspect JSX carried by literal objects and arrays passed to `Object.freeze`, `Object.seal`, and `Object.preventExtensions`: mutation restrictions do not sanitize values.
+- Supports static dot/quoted-bracket access, parenthesized forms, nested containers, literal spreads, JSX attributes, props, and children. Only the explicit literal first argument is inspected; stored identifiers, dynamic/custom receivers, spread arguments, and additional arguments are not expanded. Function-valued properties are not invoked.
+- Existing scalar analysis is unchanged; runtime identity, descriptors, builtin replacement/shadowing, and mutation are not modeled. See [milestone](docs/milestones/2026-12-30-object-integrity-jsx-taint.md) and [spec](docs/specs/object-integrity-jsx-taint.md).
