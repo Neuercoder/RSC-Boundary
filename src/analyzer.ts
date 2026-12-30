@@ -2012,7 +2012,8 @@ class FileWalker {
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
         // Object enumeration/construction carries inline values, unlike keys().
         // Do not treat ignored arguments or a spread argument as the input.
-        if ((method === "values" || method === "entries" || method === "fromEntries" || method === "assign") &&
+        if ((method === "values" || method === "entries" || method === "fromEntries" || method === "assign" ||
+            method === "freeze" || method === "seal" || method === "preventExtensions") &&
             (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
           let receiver: ts.Expression = callee.expression;
           while (ts.isParenthesizedExpression(receiver)) {
@@ -2024,7 +2025,13 @@ class FileWalker {
             while (ts.isParenthesizedExpression(input)) {
               input = input.expression;
             }
-            if (method === "assign" && ts.isObjectLiteralExpression(input)) {
+            if (method === "freeze" || method === "seal" || method === "preventExtensions") {
+              // Integrity restrictions do not sanitize the returned container.
+              // Only explicit literal inputs establish these wrapper semantics.
+              if (ts.isObjectLiteralExpression(input) || ts.isArrayLiteralExpression(input)) {
+                return this.jsxBoundaryReasons(input, depth + 1);
+              }
+            } else if (method === "assign" && ts.isObjectLiteralExpression(input)) {
               // assign returns the target with each source's enumerable values.
               // Inspect explicit literal objects only; do not expand call spreads
               // or model overwrites, mutation, getters or runtime object identity.

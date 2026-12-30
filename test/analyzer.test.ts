@@ -1264,3 +1264,20 @@ test("inspects literal Object.assign target and source JSX values", () => {
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("inspects literal Object integrity wrapper JSX values", () => {
+  const findings = analyze(path.join(FIXTURES, "object-integrity-jsx-taint")).findings;
+  const props = ["freeze", "seal", "preventExtensions", "bracket", "parenthesized", "array", "sealedArray", "fixedArray", "nested", "literalSpread", "attribute", "multiple"];
+  assert.equal(findings.length, props.length + 2);
+  for (const prop of props) {
+    assert.equal(findings.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+  }
+  assert.equal(findings.filter((item) => /spread into/.test(item.message)).length, 1);
+  assert.equal(findings.filter((item) => /rendered inside/.test(item.message)).length, 1);
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, "rsc/client-boundary-prop");
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources?.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok((finding.sources?.length ?? 0) <= 3);
+  }
+});
