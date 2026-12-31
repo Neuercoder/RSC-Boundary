@@ -331,3 +331,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Local client boundaries inspect JSX carried by literal objects and arrays passed to `Object.freeze`, `Object.seal`, and `Object.preventExtensions`: mutation restrictions do not sanitize values.
 - Supports static dot/quoted-bracket access, parenthesized forms, nested containers, literal spreads, JSX attributes, props, and children. Only the explicit literal first argument is inspected; stored identifiers, dynamic/custom receivers, spread arguments, and additional arguments are not expanded. Function-valued properties are not invoked.
 - Existing scalar analysis is unchanged; runtime identity, descriptors, builtin replacement/shadowing, and mutation are not modeled. See [milestone](docs/milestones/2026-12-30-object-integrity-jsx-taint.md) and [spec](docs/specs/object-integrity-jsx-taint.md).
+
+## Literal Promise combinator JSX boundary inspection
+
+- Boundary inspection follows JSX inside explicit literal-array inputs to `Promise.all`, `Promise.allSettled`, `Promise.race`, and `Promise.any`, including awaited results, static bracket access, and parenthesized calls.
+- Reuses nested literal-container traversal for client-component props, spreads, and children without invoking function-valued elements. Stored iterables, dynamic/custom receivers, spread-only calls, extra arguments, and other Promise methods are not newly inspected.
+- This is conservative value-flow inspection, not promise execution, rejection/timing analysis, or a React serialization guarantee. Existing scalar analysis and builtin-shadowing limitations are unchanged. See [milestone](docs/milestones/2026-12-31-promise-combinator-jsx-taint.md) and [spec](docs/specs/promise-combinator-jsx-taint.md).
