@@ -1070,3 +1070,19 @@ test("built CLI reports literal Object integrity wrapper JSX values", () => {
   assert.ok(findings.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
   assert.ok(findings.every((finding) => finding.sources?.some((source) => /PRIVATE_VALUE/.test(source))));
 });
+
+test("built CLI reports literal Promise combinator JSX values", () => {
+  const fixture = path.join(FIXTURES, "promise-combinator-jsx-taint");
+  assert.throws(
+    () => execFileSync(process.execPath, [CLI, "scan", fixture, "--json"], { encoding: "utf8" }),
+    (err: unknown) => {
+      const error = err as { status: number; stdout: string };
+      assert.equal(error.status, 1);
+      const findings = JSON.parse(error.stdout) as Array<{ ruleId: string; sources: string[] }>;
+      assert.equal(findings.length, 12);
+      assert.ok(findings.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+      assert.ok(findings.every((finding) => finding.sources.some((source) => /PRIVATE_VALUE/.test(source))));
+      return true;
+    },
+  );
+});

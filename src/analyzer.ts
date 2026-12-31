@@ -2010,6 +2010,27 @@ class FileWalker {
         const arrayConstructor =
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
+        // Combinators preserve literal input values without invoking functions.
+        if ((method === "all" || method === "allSettled" || method === "race" || method === "any") &&
+            (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+          let receiver: ts.Expression = callee.expression;
+          while (ts.isParenthesizedExpression(receiver)) {
+            receiver = receiver.expression;
+          }
+          if (ts.isIdentifier(receiver) && receiver.text === "Promise" &&
+              node.arguments.length > 0 && !ts.isSpreadElement(node.arguments[0])) {
+            let input = node.arguments[0];
+            while (ts.isParenthesizedExpression(input)) {
+              input = input.expression;
+            }
+            if (ts.isArrayLiteralExpression(input)) {
+              const reasons = this.jsxBoundaryReasons(input, depth + 1);
+              if (reasons.length > 0) {
+                return reasons.slice(0, 3);
+              }
+            }
+          }
+        }
         // Object enumeration/construction carries inline values, unlike keys().
         // Do not treat ignored arguments or a spread argument as the input.
         if ((method === "values" || method === "entries" || method === "fromEntries" || method === "assign" ||

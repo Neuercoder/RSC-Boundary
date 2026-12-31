@@ -1281,3 +1281,20 @@ test("inspects literal Object integrity wrapper JSX values", () => {
     assert.ok((finding.sources?.length ?? 0) <= 3);
   }
 });
+
+test("inspects literal Promise combinator JSX values without invoking functions", () => {
+  const findings = analyze(path.join(FIXTURES, "promise-combinator-jsx-taint")).findings;
+  const props = ["all", "settled", "race", "any", "bracket", "parenthesized", "nested", "literalSpread", "attribute", "multiple"];
+  assert.equal(findings.length, props.length + 2);
+  for (const prop of props) {
+    assert.equal(findings.filter((item) => item.message.includes(`prop "${prop}"`)).length, 1, prop);
+  }
+  assert.equal(findings.filter((item) => /spread into/.test(item.message)).length, 1);
+  assert.equal(findings.filter((item) => /rendered inside/.test(item.message)).length, 1);
+  for (const finding of findings) {
+    assert.equal(finding.ruleId, RULES.CLIENT_BOUNDARY_PROP);
+    assert.ok(finding.line > 0 && finding.column > 0);
+    assert.ok(finding.sources.some((source) => /PRIVATE_VALUE/.test(source)));
+    assert.ok(finding.sources.length <= 3);
+  }
+});
