@@ -2010,8 +2010,8 @@ class FileWalker {
         const arrayConstructor =
           (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
           ts.isIdentifier(callee.expression) && callee.expression.text === "Array";
-        // Combinators preserve literal input values without invoking functions.
-        if ((method === "all" || method === "allSettled" || method === "race" || method === "any") &&
+        // Promise wrappers preserve explicit values without invoking functions.
+        if ((method === "resolve" || method === "all" || method === "allSettled" || method === "race" || method === "any") &&
             (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
           let receiver: ts.Expression = callee.expression;
           while (ts.isParenthesizedExpression(receiver)) {
@@ -2023,7 +2023,7 @@ class FileWalker {
             while (ts.isParenthesizedExpression(input)) {
               input = input.expression;
             }
-            if (ts.isArrayLiteralExpression(input)) {
+            if (method === "resolve" || ts.isArrayLiteralExpression(input)) {
               const reasons = this.jsxBoundaryReasons(input, depth + 1);
               if (reasons.length > 0) {
                 return reasons.slice(0, 3);

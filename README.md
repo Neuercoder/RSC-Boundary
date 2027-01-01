@@ -337,3 +337,9 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Boundary inspection follows JSX inside explicit literal-array inputs to `Promise.all`, `Promise.allSettled`, `Promise.race`, and `Promise.any`, including awaited results, static bracket access, and parenthesized calls.
 - Reuses nested literal-container traversal for client-component props, spreads, and children without invoking function-valued elements. Stored iterables, dynamic/custom receivers, spread-only calls, extra arguments, and other Promise methods are not newly inspected.
 - This is conservative value-flow inspection, not promise execution, rejection/timing analysis, or a React serialization guarantee. Existing scalar analysis and builtin-shadowing limitations are unchanged. See [milestone](docs/milestones/2026-12-31-promise-combinator-jsx-taint.md) and [spec](docs/specs/promise-combinator-jsx-taint.md).
+
+## Promise.resolve JSX boundary inspection
+
+- Boundary inspection follows JSX through the explicit, non-spread first argument to `Promise.resolve`, including awaited results, static dot/quoted-bracket access, and parenthesized forms.
+- Reuses nested literal-container and supported inline-expression traversal for client-component props, spreads, and children, including nested resolve/combinator calls. Extra arguments are ignored and function-valued inputs are not invoked.
+- Stored JSX/container lookup, dynamic/custom receivers, spread-first calls, `Promise.reject`, promise chaining, builtin shadowing, and thenable execution are outside this extension; scalar analysis is unchanged. See [milestone](docs/milestones/2027-01-01-promise-resolve-jsx-taint.md) and [spec](docs/specs/promise-resolve-jsx-taint.md).
