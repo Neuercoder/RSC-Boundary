@@ -343,3 +343,14 @@ See [the milestone](docs/milestones/2026-12-13-array-sort-jsx-taint.md) and [the
 - Boundary inspection follows JSX through the explicit, non-spread first argument to `Promise.resolve`, including awaited results, static dot/quoted-bracket access, and parenthesized forms.
 - Reuses nested literal-container and supported inline-expression traversal for client-component props, spreads, and children, including nested resolve/combinator calls. Extra arguments are ignored and function-valued inputs are not invoked.
 - Stored JSX/container lookup, dynamic/custom receivers, spread-first calls, `Promise.reject`, promise chaining, builtin shadowing, and thenable execution are outside this extension; scalar analysis is unchanged. See [milestone](docs/milestones/2027-01-01-promise-resolve-jsx-taint.md) and [spec](docs/specs/promise-resolve-jsx-taint.md).
+
+
+## Array constructor JSX boundary inspection
+
+The [Array constructor milestone](docs/milestones/2027-01-02-array-constructor-jsx-taint.md)
+adds boundary-local inspection of sensitive JSX carried by `Array(...)` and
+`new Array(...)`, including parenthesized constructors, nested literal values,
+inline spreads, JSX attributes, and supported inline collection expressions.
+Function-valued elements are not invoked; empty arrays and numeric lengths add no
+JSX findings. Constructor aliases, custom/qualified receivers, stored JSX lookup,
+and runtime array construction are outside this syntax-level inspection.

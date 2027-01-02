@@ -1989,6 +1989,23 @@ class FileWalker {
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
       return this.jsxBoundaryReasons(node.right, depth + 1);
     }
+    if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+      let constructor: ts.Expression = node.expression;
+      while (ts.isParenthesizedExpression(constructor)) {
+        constructor = constructor.expression;
+      }
+      // Array(...) and new Array(...) preserve explicit element values. A
+      // numeric length has no JSX to inspect; function values are not invoked.
+      if (ts.isIdentifier(constructor) && constructor.text === "Array") {
+        for (const argument of node.arguments ?? []) {
+          const value = ts.isSpreadElement(argument) ? argument.expression : argument;
+          const reasons = this.jsxBoundaryReasons(value, depth + 1);
+          if (reasons.length > 0) {
+            return reasons.slice(0, 3);
+          }
+        }
+      }
+    }
     if (ts.isCallExpression(node)) {
       let callee: ts.Expression = node.expression;
       while (ts.isParenthesizedExpression(callee)) {

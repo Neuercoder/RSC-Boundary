@@ -1102,3 +1102,20 @@ test("built CLI reports Promise.resolve JSX values", () => {
     },
   );
 });
+
+
+test("built CLI reports Array constructor JSX values", () => {
+  const fixture = path.join(FIXTURES, "array-constructor-jsx-taint");
+  assert.throws(
+    () => execFileSync(process.execPath, [CLI, "scan", fixture, "--json"], { encoding: "utf8" }),
+    (err: unknown) => {
+      const error = err as { status: number; stdout: string };
+      assert.equal(error.status, 1);
+      const findings = JSON.parse(error.stdout) as Array<{ ruleId: string; sources: string[] }>;
+      assert.equal(findings.length, 16);
+      assert.ok(findings.every((finding) => finding.ruleId === "rsc/client-boundary-prop"));
+      assert.ok(findings.every((finding) => finding.sources.some((source) => /PRIVATE_VALUE/.test(source))));
+      return true;
+    },
+  );
+});
